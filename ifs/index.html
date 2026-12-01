@@ -74,7 +74,7 @@ th:first-child,td:first-child,td:last-child,th:last-child{text-align:left}
    <div class="srow"><h2>Was du hier siehst</h2><button id="closeInfo">Schließen</button></div>
    <p class="now">Gerade: Zoom 10<sup id="nexp">0</sup> · <span id="ntxt">–</span></p>
    <nav class="chips">
-    <a href="#i-ifs">IFS</a><a href="#i-collage">Collage-Theorem</a><a href="#i-chaos">Chaos Game</a><a href="#i-staub">Staub</a><a href="#i-farn">Farn</a><a href="#i-rom">Romanesko</a><a href="#i-teppich">Teppich</a><a href="#i-fib">Spiralen</a><a href="#i-zoom">Endloser Zoom</a><a href="#i-musik">Musik</a><a href="#i-grenzen">Grenzen</a>
+    <a href="#i-ifs">IFS</a><a href="#i-collage">Collage-Theorem</a><a href="#i-chaos">Chaos Game</a><a href="#i-staub">Staub</a><a href="#i-farn">Farn</a><a href="#i-rom">Romanesko</a><a href="#i-teppich">Teppich</a><a href="#i-tetra">Tetraeder</a><a href="#i-fib">Spiralen</a><a href="#i-zoom">Endloser Zoom</a><a href="#i-musik">Musik</a><a href="#i-grenzen">Grenzen</a>
    </nav>
   </div>
   <div class="sbody">
@@ -130,6 +130,14 @@ th:first-child,td:first-child,td:last-child,th:last-child{text-align:left}
    <li>Gezoomt wird in eines der acht Teilquadrate, um den Faktor 3 pro Ebene. Ohne Drehung fährt die Kamera dabei geradlinig auf den Fixpunkt der Regel zu, und das ist die passende Ecke oder Kantenmitte.</li>
   </ul>
 
+  <h3 id="i-tetra">Sierpinski-Tetraeder</h3>
+  <p>Das räumliche Gegenstück zum Sierpinski-Dreieck: vier Regeln, jede halbiert und schiebt zu einer der vier Ecken eines regelmäßigen Tetraeders, <span class="f">f<sub>i</sub>(x) = (x + v<sub>i</sub>) / 2</span>. Jede Regel bildet also ein halb so großes Tetraeder in einer Ecke, und die Mitte bleibt hohl.</p>
+  <ul>
+   <li>Nach <span class="f">n</span> Ebenen ist vom Volumen nur noch <span class="f">(1/2)<sup>n</sup></span> übrig, am Ende also nichts. Die fraktale Dimension ist genau <span class="f">log 4 / log 2 = 2</span>, wie bei einer Fläche, obwohl es keine ist. Schaut man genau entlang der Verbindung zweier gegenüberliegender Kantenmitten, sieht man ein lückenloses Quadrat.</li>
+   <li><b>Färbung „Adresse“:</b> <span class="f">k</span> merkt sich die letzten drei Regeln. <span class="f">k mod 4</span> zeigt die vier Teiltetraeder der ersten Ebene, <span class="f">k mod 16</span> die der zweiten.</li>
+   <li>Gezoomt wird in eines der vier Teiltetraeder, um den Faktor 2 pro Ebene. Die Kamera fährt dabei geradlinig auf die zugehörige Ecke zu, denn die Ecke ist der Fixpunkt der Regel.</li>
+  </ul>
+
   <h3 id="i-fib">Spiralen und Fibonacci</h3>
   <p>Färbt man die Punkte nach <span class="f">k mod n</span>, treten <span class="f">n</span> Spiralen hervor, die Parastichien. Mehrere Scharen gibt es gleichzeitig. Welches Fibonacci-Paar das Auge sieht, hängt von <span class="f">s</span> ab, weil es die nächsten Nachbarn verbindet: Bei s ≈ 0,90–0,95 sind es 5 und 8, bei 0,95–0,97 sind es 8 und 13, ab 0,98 sind es 13 und 21. Der Grund: Fibonacci-Brüche wie 3/8, 5/13 und 8/21 sind die besten Näherungen von φ / 360°. Echte Romanesko zeigen meist 8 und 13.</p>
   <p><b>Beim Farn</b> zählt <span class="f">k</span> die <span class="f">f₂</span>-Schritte seit dem letzten Blatt- oder Stielschritt. Das ist die <b>Nummer des Fiederpaars</b> von unten: Linkes Blatt, rechtes Blatt und das Stielstück an dieser Höhe bekommen dieselbe Farbe. Mit Fibonacci hat das nichts zu tun, die Zahl <span class="f">n</span> der Farben ist frei gewählt.</p>
@@ -169,6 +177,7 @@ th:first-child,td:first-child,td:last-child,th:last-child{text-align:left}
     <option value="rom2">Romanesko 2D</option>
     <option value="fern">Barnsley-Farn</option>
     <option value="carpet">Sierpinski-Teppich</option>
+    <option value="tetra">Sierpinski-Tetraeder</option>
   </select>
   <select id="color" aria-label="Färbung">
     <option value="2">Spiralen (k mod n)</option>
@@ -295,6 +304,13 @@ const FORMS = {
     kNext: (k, i) => i + 8 * (k % 8),   // Adresse der letzten zwei Schritte: k mod 8 = Teilquadrat, k mod 64 = Teil davon
     pick(beat){ const names = ['unten links','unten Mitte','unten rechts','Mitte links','Mitte rechts','oben links','oben Mitte','oben rechts'];
       const i = beat ? S.beats % 8 : Math.floor(Math.random() * 8); return { word: [i], name: 'Teilquadrat ' + names[i] }; } },
+  tetra: { dim: 3, name: 'Sierpinski-Tetraeder', main: -1, hRange: [0, Math.SQRT2],
+    verts: [[1,0,0], [-0.5,Math.sqrt(3)/2,0], [-0.5,-Math.sqrt(3)/2,0], [0,0,Math.SQRT2]],
+    maps(){ return this.verts.map(v => ({ L: [.5,0,0, 0,.5,0, 0,0,.5], t: v.map(x => x / 2) })); },
+    probs: () => [.25, .25, .25, .25],
+    kNext: (k, i) => i + 4 * (k % 16),   // Adresse der letzten drei Schritte
+    pick(beat){ const names = ['Ecke 1', 'Ecke 2', 'Ecke 3', 'Spitze'];
+      const i = beat ? S.beats % 4 : Math.floor(Math.random() * 4); return { word: [i], name: 'Teiltetraeder ' + names[i] }; } },
   rom2: { dim: 2, name: 'Romanesko 2D', main: 0, hRange: [0, 1.3],
     maps(){ const { s, t } = romParams(), c = Math.cos(PHI), si = Math.sin(PHI);
       return [{ L: [s*c,-s*si,0, s*si,s*c,0, 0,0,1], t: [0,0,0] }, { L: [t,0,0, 0,t,0, 0,0,1], t: [1,0,0] }]; },
@@ -390,11 +406,12 @@ void main(){
   float sz = uPersp > 0.5 ? uSize / max(cp.w, 1e-3) : uSize;
   gl_PointSize = clamp(sz * (1.0 + 1.5 * glow), 1.0, 10.0);
   float k = aInfo.y, h;
-  if (uForm < 0.5 || uForm > 2.5) h = aPos.y; else if (uForm < 1.5) h = length(aPos.xy); else h = aPos.z;
+  if (uForm > 3.5) h = aPos.z; else if (uForm < 0.5 || uForm > 2.5) h = aPos.y; else if (uForm < 1.5) h = length(aPos.xy); else h = aPos.z;
   h = clamp((h - uH.x) / (uH.y - uH.x), 0.0, 1.0);
   vec3 c;
   if (uMode < 0.5) {
-    c = uForm > 2.5 ? mix(vec3(0.85, 0.3, 0.32), vec3(1.0, 0.88, 0.55), h) * 1.4 :
+    c = uForm > 3.5 ? mix(vec3(0.18, 0.25, 0.75), vec3(0.75, 0.95, 1.0), h) :
+        uForm > 2.5 ? mix(vec3(0.85, 0.3, 0.32), vec3(1.0, 0.88, 0.55), h) * 1.4 :
         uForm < 0.5 ? mix(vec3(0.05, 0.28, 0.07), vec3(0.55, 0.9, 0.35), h)
                     : mix(vec3(0.28, 0.48, 0.1), vec3(0.78, 0.95, 0.42), uForm < 1.5 ? 1.0 - h * 0.8 : h);
     c *= 0.88 + 0.12 * mod(k, 2.0);
@@ -445,8 +462,8 @@ function setForm(key, morph){
   if (morph && count) { emit(count, t, .9, true); }
   else { count = 0; head = 0; if (!dust()) emit(70000, t - 10, 0, false); }
   $('alphaBox').style.display = key === 'rom3' ? '' : 'none';
-  $('pair').style.display = key === 'fern' || key === 'carpet' ? 'none' : '';
-  $('color').options[0].textContent = key === 'fern' ? 'Fiederpaare (k mod n)' : key === 'carpet' ? 'Adresse (k mod n)' : 'Spiralen (k mod n)';
+  $('pair').style.display = key === 'fern' || key === 'carpet' || key === 'tetra' ? 'none' : '';
+  $('color').options[0].textContent = key === 'fern' ? 'Fiederpaare (k mod n)' : key === 'carpet' || key === 'tetra' ? 'Adresse (k mod n)' : 'Spiralen (k mod n)';
   chooseTarget();
 }
 function chooseTarget(){
@@ -620,7 +637,7 @@ function frame(nowMs){
   S.flash *= Math.exp(-dt * 6); S.hiAmt *= Math.exp(-dt * 2.5);
   // Spiralzahl
   const nsel = $('nsel').value;
-  if (nsel === 'auto') { const pair = F === FORMS.fern ? [3, 5] : F === FORMS.carpet ? [8, 64] : ({ '0.93': [5, 8], '0.965': [8, 13], '0.985': [13, 21] })[$('pair').value]; S.n = pair[Math.floor(S.beats / 16) % 2]; }
+  if (nsel === 'auto') { const pair = F === FORMS.fern ? [3, 5] : F === FORMS.carpet ? [8, 64] : F === FORMS.tetra ? [4, 16] : ({ '0.93': [5, 8], '0.965': [8, 13], '0.985': [13, 21] })[$('pair').value]; S.n = pair[Math.floor(S.beats / 16) % 2]; }
   else S.n = +nsel;
   // Form atmet (3D): Bass kippt die Knospen
   if (S.form === 'rom3') { const a0 = +$('alpha').value, tgt = a0 + (playing ? 18 * Math.min(1, A.level * 1.6) * sens : 0);
@@ -665,7 +682,7 @@ function frame(nowMs){
   if (persp3) { gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); } else { gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
   gl.uniform1f(U.uTime, t); gl.uniform1f(U.uFly, .55); gl.uniform1f(U.uPersp, persp3 ? 1 : 0);
   gl.uniform1f(U.uN, S.n); gl.uniform1f(U.uHi, S.hi % S.n); gl.uniform1f(U.uHiAmt, S.hiAmt * .8); gl.uniform1f(U.uHue, S.hue);
-  gl.uniform1f(U.uMode, +$('color').value); gl.uniform1f(U.uForm, { fern: 0, rom2: 1, rom3: 2, carpet: 3 }[S.form]);
+  gl.uniform1f(U.uMode, +$('color').value); gl.uniform1f(U.uForm, { fern: 0, rom2: 1, rom3: 2, carpet: 3, tetra: 4 }[S.form]);
   gl.uniform1f(U.uFlash, S.flash); gl.uniform1f(U.uRules, S.maps.length); gl.uniform2f(U.uH, F.hRange[0], F.hRange[1]);
   gl.uniform1f(U.uAdd, persp3 ? 0 : 1); gl.uniform1f(U.uAlpha, S.form === 'fern' ? .5 : S.form === 'carpet' ? .4 : .22);
   const sm = x => x * x * (3 - 2 * x), ramp = Math.max(0, Math.min(1, (S.tau - .15) / .85));
