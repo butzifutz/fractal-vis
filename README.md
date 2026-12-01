@@ -11,7 +11,7 @@ Endloser Mandelbrot-Zoom, der auf Musik reagiert. Läuft komplett im Browser (We
 - **Startpunkt**: Seepferdchen-Spirale, Krone, Dendrit
 - **Ins Bild tippen**: Die nächste Mini-Mandelbrot am getippten Punkt wird neues Ziel, danach geht die automatische Kette von dort weiter
 - **◐** oben rechts blendet die Bedienung aus, **ⓘ** öffnet Hintergrundinfos (Menge, Farben, Genauigkeit, Misiurewicz-Punkte, Mini-Mandelbrots, Musik, Grenzen)
-- **Qualität**: Schnell / Mittel / Scharf (Renderauflösung 50 / 75 / 100 %)
+- **Qualität**: Auto (regelt die Renderauflösung auf ~30 fps) oder fest Schnell / Mittel / Scharf (50 / 75 / 100 %)
 - **Tempo** und **Reaktion auf Musik** als Regler
 
 ## Wie es funktioniert

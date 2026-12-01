@@ -23,20 +23,20 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .meter{display:flex;gap:3px;margin-top:8px;height:22px;align-items:flex-end}
 .meter i{flex:1;width:10px;background:var(--acc);border-radius:2px;height:4%;transition:height .06s}
 .bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s}
-.hide .bar,.hide .hud{opacity:0;pointer-events:none}
+.hide .bar,.hide .hud,.reading .bar{opacity:0;pointer-events:none}
 .tog{position:fixed;top:12px;right:12px;width:44px;font-size:20px!important;padding:0!important;justify-content:center;background:var(--panel)!important}
 .infob{right:64px}
-.about{position:fixed;inset:0;z-index:5;display:flex;justify-content:flex-end;background:rgba(0,0,0,.35)}
+.about{position:fixed;inset:0;z-index:5;display:flex;justify-content:flex-end;pointer-events:none}
 .about[hidden]{display:none}
-.sheet{width:min(560px,100%);height:100%;overflow-y:auto;background:rgba(14,14,19,.94);backdrop-filter:blur(10px);padding:20px clamp(18px,4vw,32px) 40px;line-height:1.6}
+.sheet{pointer-events:auto;width:min(520px,100%);height:100%;overflow-y:auto;background:linear-gradient(90deg,rgba(8,8,12,.25),rgba(8,8,12,.6) 18%);padding:20px clamp(18px,4vw,32px) 40px;line-height:1.6;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
 .sheet h2{font-size:28px;line-height:1.1;margin:8px 0 6px}
 .sheet h3{font-size:19px;margin:28px 0 6px;scroll-margin-top:70px}
-.sheet p,.sheet li{font-size:16px;color:#dcdce2;max-width:62ch}
+.sheet p,.sheet li{font-size:16px;color:#f0f0f4;max-width:62ch}
 .sheet ul{padding-left:20px}
 .sheet .f{font-family:ui-serif,Georgia,serif;font-style:italic;white-space:nowrap}
 .sheet .now{background:rgba(255,179,71,.12);border-left:3px solid var(--acc);padding:8px 12px;border-radius:6px;font-size:14px;color:#f2f2f2;font-variant-numeric:tabular-nums}
-.chips{position:sticky;top:-20px;display:flex;gap:6px;overflow-x:auto;padding:10px 0;background:rgba(14,14,19,.96);margin:0 -4px}
-.chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.1)}
+.chips{position:sticky;top:-20px;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:0 -4px}
+.chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(20,20,26,.8);text-shadow:none}
 .chips a:focus-visible{outline:2px solid var(--acc)}
 .close{float:right}
 button,select,label.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -54,7 +54,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 @keyframes ring{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
 @keyframes pulse{from{transform:scale(.6);opacity:.9}to{transform:scale(1);opacity:.4}}
 @media(prefers-reduced-motion:reduce){.ring,.ring.wait{animation:none;opacity:.7}}
-@media(max-width:600px){.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:20px}.rng{min-width:40%}.msg{top:auto;bottom:240px;max-width:calc(100% - 24px)}}
+@media(max-width:600px){.about{align-items:flex-end}.sheet{height:58vh;border-radius:16px 16px 0 0;background:rgba(8,8,12,.55)}.sheet h2{font-size:22px}.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:20px}.rng{min-width:40%}.msg{top:auto;bottom:240px;max-width:calc(100% - 24px)}}
 </style>
 </head>
 <body>
@@ -141,8 +141,9 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   <button id="mic">Mikrofon</button>
   <select id="target" aria-label="Startpunkt"></select>
   <select id="quality" aria-label="Qualität">
+    <option value="auto" selected>Auto</option>
     <option value="0.5">Schnell</option>
-    <option value="0.75" selected>Mittel</option>
+    <option value="0.75">Mittel</option>
     <option value="1">Scharf</option>
   </select>
   <div class="rng"><span>Tempo</span><input type="range" id="speed" min="0" max="2" step="0.05" value="1"></div>
@@ -414,10 +415,10 @@ cv.addEventListener('click', e => {
 });
 $('tog').onclick = () => document.body.classList.toggle('hide');
 const about = $('about');
-$('infoBtn').onclick = () => { about.hidden = false; $('closeInfo').focus(); };
-$('closeInfo').onclick = () => { about.hidden = true; $('infoBtn').focus(); };
-about.addEventListener('click', e => { if (e.target === about) about.hidden = true; });
-addEventListener('keydown', e => { if (e.key === 'Escape') about.hidden = true; });
+const showInfo = on => { about.hidden = !on; document.body.classList.toggle('reading', on); };
+$('infoBtn').onclick = () => { showInfo(about.hidden); if (!about.hidden) $('closeInfo').focus(); };
+$('closeInfo').onclick = () => { showInfo(false); $('infoBtn').focus(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') showInfo(false); });
 for (const a of about.querySelectorAll('.chips a')) a.onclick = e => { e.preventDefault(); about.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth'}); };
 
 let q = 0.75;
@@ -427,7 +428,8 @@ function resize(){
   cv.height = Math.max(64, Math.round(cv.clientHeight * dpr * q));
 }
 const ro = new ResizeObserver(resize); ro.observe(cv);
-$('quality').onchange = e => { q = +e.target.value; resize(); };
+let auto = true;
+$('quality').onchange = e => { auto = e.target.value === 'auto'; if (!auto) q = +e.target.value; resize(); };
 
 // ---------- Audio ----------
 let ac = null, an = null, srcEl = null, freq = null, wave = null;
@@ -602,7 +604,11 @@ function frame(now){
   gl.uniform1i(U.uMax, iters);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   fpsAcc += dt; fpsN++;
-  if (now - fpsT > 500) { $('fps').textContent = Math.round(fpsN / fpsAcc) + ' fps · ' + cv.width + '×' + cv.height + ' · ' + iters + ' It.'; fpsAcc = 0; fpsN = 0; fpsT = now; }
+  if (now - fpsT > 500) {
+    const fps = fpsN / fpsAcc;   // Auto: Renderauflösung so regeln, dass ~30 fps gehalten werden
+    if (auto && fpsT) { const nq = fps < 26 ? q * Math.max(.6, fps / 30) : fps > 45 ? q * 1.08 : q;
+      const cl = Math.min(1, Math.max(.25, nq)); if (Math.abs(cl - q) > .01) { q = cl; resize(); } }
+    $('fps').textContent = Math.round(fps) + ' fps · ' + cv.width + '×' + cv.height + ' · ' + iters + ' It.' + (auto ? ' · Auto ' + Math.round(q * 100) + ' %' : ''); fpsAcc = 0; fpsN = 0; fpsT = now; }
   $('dexp').textContent = S.depth.toFixed(1).replace('.', ',');
   $('info').textContent = (T.from ? T.from + ' · ' : '') + T.name + (S.wait ? ' · sucht weiter …' : '');
   if (!about.hidden && now - (S.nowT || 0) > 400) { S.nowT = now;
