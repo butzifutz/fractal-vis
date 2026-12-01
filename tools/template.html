@@ -49,6 +49,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <div class="bar" id="bar">
   <label class="btn" id="fileBtn">♪ Musik laden<input type="file" id="file" accept="audio/*"></label>
   <button id="play" disabled>Pause</button>
+  <button id="demo">▶ Demo-Song</button>
   <button id="mic">Mikrofon</button>
   <select id="target" aria-label="Zoomziel"></select>
   <select id="quality" aria-label="Qualität">
@@ -164,6 +165,7 @@ function ensureAC(){
 $('file').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   ensureAC();
+  if (Demo.on) $('demo').click();
   if (!srcEl) { srcEl = ac.createMediaElementSource(audio); srcEl.connect(an); an.connect(ac.destination); }
   audio.src = URL.createObjectURL(f);
   audio.play().then(() => { $('play').disabled = false; $('play').textContent = 'Pause'; say('Spielt: ' + f.name); })
@@ -180,6 +182,73 @@ $('mic').onclick = async () => {
     ac.createMediaStreamSource(micStream).connect(an);
     $('mic').classList.add('on'); say('Mikrofon an – Musik daneben laufen lassen');
   } catch (err) { say('Mikrofon ist hier gesperrt. Lade stattdessen eine Audiodatei, oder öffne die Seite direkt im Browser.', 6000); }
+};
+
+// ---------- Demo-Song: live erzeugt, 124 BPM, ca. 3 Minuten ----------
+const Demo = (() => {
+  let on = false, timer = null, master = null, step = 0, next = 0, noise = null;
+  const BPM = 124, S16 = 60 / BPM / 4, BARS = 88;
+  const CH = [[57,60,64],[53,57,60],[48,52,55],[55,59,62]];     // Am F C G
+  const BASS = [33,29,36,31];
+  const ARP = [0,1,2,1,0,2,1,2];
+  const mtof = m => 440 * 2 ** ((m - 69) / 12);
+  // Arrangement: welche Spuren in welchem Takt
+  function parts(bar){
+    const b = bar % BARS;
+    if (b < 8)  return {pad:1, hat:1};
+    if (b < 16) return {pad:1, hat:1, kick:1};
+    if (b < 32) return {pad:1, hat:1, kick:1, bass:1, clap:1};
+    if (b < 40) return {pad:1, rise:1};
+    if (b < 56) return {pad:1, hat:1, kick:1, bass:1, clap:1, arp:1};
+    if (b < 64) return {pad:1, rise:1, arp: b >= 60 ? 1 : 0};
+    if (b < 80) return {pad:1, hat:1, kick:1, bass:1, clap:1, arp:1};
+    return {pad:1, hat: b < 84 ? 1 : 0};
+  }
+  function env(g, t, a, peak, d){ g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function kick(t){ const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+    env(g, t, .003, 1, .38); o.connect(g).connect(master); o.start(t); o.stop(t + .45); }
+  function nz(t, type, f, peak, d){ const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; fl.type = type; fl.frequency.value = f; env(g, t, .002, peak, d);
+    s.connect(fl).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + d + .05); }
+  function tone(t, type, f, peak, a, d, cut){ const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = cut; fl.Q.value = 4;
+    env(g, t, a, peak, d); o.connect(fl).connect(g).connect(master); o.start(t); o.stop(t + a + d + .05); }
+  function schedule(){
+    while (next < ac.currentTime + .15) {
+      const bar = Math.floor(step / 16), s = step % 16, P = parts(bar), ch = CH[bar % 4], t = next;
+      if (P.kick && s % 4 === 0) kick(t);
+      if (P.hat && s % 2 === 0) nz(t, 'highpass', 8000, s % 4 === 2 ? .22 : .08, .05);
+      if (P.clap && (s === 4 || s === 12)) nz(t, 'bandpass', 1500, .5, .16);
+      if (P.bass && s % 4 === 2) tone(t, 'sawtooth', mtof(BASS[bar % 4]), .45, .005, .22, 700);
+      if (P.pad && s === 0) for (const m of ch) for (const det of [-6, 6]) {
+        const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain();
+        o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; fl.type = 'lowpass'; fl.frequency.value = 1100;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.035, t + .6); g.gain.exponentialRampToValueAtTime(0.0001, t + 16*S16 + .4);
+        o.connect(fl).connect(g).connect(master); o.start(t); o.stop(t + 16*S16 + .5); }
+      if (P.arp) tone(t, 'square', mtof(ch[ARP[s % 8]] + 12), .07, .004, .12, 2600);
+      if (P.rise && s === 0 && bar % 8 === 4) { // Noise-Anstieg vor dem Drop
+        const s2 = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), L = 64*S16;
+        s2.buffer = noise; s2.loop = true; fl.type = 'bandpass'; fl.frequency.setValueAtTime(400, t); fl.frequency.exponentialRampToValueAtTime(9000, t + L);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + L);g.gain.exponentialRampToValueAtTime(0.0001, t + L + .05);
+        s2.connect(fl).connect(g).connect(master); s2.start(t); s2.stop(t + L + .1); }
+      step++; next += S16;
+    }
+  }
+  return {
+    get on(){ return on; },
+    start(){ ensureAC();
+      if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1; }
+      master = ac.createGain(); master.gain.value = .6; master.connect(an); master.connect(ac.destination);
+      step = 0; next = ac.currentTime + .1; on = true; schedule(); timer = setInterval(schedule, 25); },
+    stop(){ on = false; clearInterval(timer); if (master) { const m = master; m.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => m.disconnect(), 400); } }
+  };
+})();
+$('demo').onclick = () => {
+  if (Demo.on) { Demo.stop(); $('demo').classList.remove('on'); $('demo').textContent = '▶ Demo-Song'; return; }
+  if (!audio.paused) { audio.pause(); $('play').textContent = 'Abspielen'; }
+  Demo.start(); S.depth = 0; $('demo').classList.add('on'); $('demo').textContent = '■ Demo-Song';
+  say('Demo-Song: live erzeugt, 124 BPM, ca. 3 Minuten');
 };
 function analyse(dt){
   if (!an) return;
@@ -210,7 +279,7 @@ function frame(now){
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   analyse(dt);
   const sens = +$('sens').value, spd = +$('speed').value, T = TARGETS[S.ti];
-  const playing = an && (micStream || !audio.paused);
+  const playing = an && (micStream || !audio.paused || Demo.on);
   // Zoomrate in Zehnerpotenzen pro Sekunde
   let rate = .12 * spd;
   if (playing) rate = spd * (.05 + .35 * A.level * sens) + S.pulse * sens;
@@ -253,7 +322,7 @@ requestAnimationFrame(frame);
 
 cv.addEventListener('click', () => document.body.classList.toggle('hide'));
 $('full').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(() => say('Vollbild ist hier nicht erlaubt')); };
-window.__fz = { S, setTarget };
+window.__fz = { S, setTarget, A };
 }
 </script>
 </body>

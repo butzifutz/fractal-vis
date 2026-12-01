@@ -6,6 +6,7 @@ Endloser Mandelbrot-Zoom, der auf Musik reagiert. Läuft komplett im Browser (We
 
 ## Bedienung
 
+- **▶ Demo-Song**: live im Browser erzeugter Track (124 BPM, ca. 3 Min., Intro → Build → Drop → Break → Drop)
 - **♪ Musik laden**: Audiodatei wählen, oder **Mikrofon** einschalten und Musik daneben laufen lassen
 - **Ziel**: Seepferdchen-Spirale, Krone, Dendrit
 - **Qualität**: Schnell / Mittel / Scharf (Renderauflösung 50 / 75 / 100 %)
