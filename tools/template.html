@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fraktal-Zoom zur Musik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, technisch, das Bild spricht
+   IDEA: ein Messinstrument vor einem unendlichen Fenster
+   PICTURE: der Zoom selbst, randlos
+   COLOUR and TYPE: Schwarz, weiße Schrift, Akzent aus der Palette; Inter Tight
+   LAYOUT: Vollbild, Anzeige oben links, Bedienleiste unten, antippen blendet aus */
+:root{color-scheme:dark;--ink:#f2f2f2;--dim:#a9a9b0;--panel:rgba(12,12,16,.72);--acc:#ffb347}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.4 "Inter Tight",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
+.hud{position:fixed;top:12px;left:12px;padding:10px 12px;background:var(--panel);border-radius:10px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;transition:opacity .3s}
+.hud b{font-size:26px;font-weight:700;display:block;line-height:1.1}
+.hud small{color:var(--dim);font-size:13px;display:block}
+.meter{display:flex;gap:3px;margin-top:8px;height:22px;align-items:flex-end}
+.meter i{flex:1;width:10px;background:var(--acc);border-radius:2px;height:4%;transition:height .06s}
+.bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(860px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s}
+.hide .bar,.hide .hud{opacity:0;pointer-events:none}
+button,select,label.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,label.btn:hover{background:rgba(255,255,255,.18)}
+button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:#111;border-color:var(--acc)}
+select{padding-right:8px}
+select option{background:#16161c}
+.grow{flex:1}
+.rng{display:flex;flex-direction:column;font-size:13px;color:var(--dim);min-width:120px;flex:1}
+input[type=range]{width:100%;accent-color:var(--acc);height:24px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);padding:10px 14px;border-radius:10px;max-width:calc(100% - 24px);font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
+.msg.show{opacity:1}
+@media(max-width:600px){.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:20px}.rng{min-width:40%}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud" id="hud">
+  <b id="depth">10^0</b>
+  <small id="info">Ziel · Iterationen</small>
+  <small id="fps">– fps</small>
+  <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<div class="bar" id="bar">
+  <label class="btn" id="fileBtn">♪ Musik laden<input type="file" id="file" accept="audio/*"></label>
+  <button id="play" disabled>Pause</button>
+  <button id="mic">Mikrofon</button>
+  <select id="target" aria-label="Zoomziel"></select>
+  <select id="quality" aria-label="Qualität">
+    <option value="0.5">Schnell</option>
+    <option value="0.75" selected>Mittel</option>
+    <option value="1">Scharf</option>
+  </select>
+  <div class="rng"><span>Tempo</span><input type="range" id="speed" min="0" max="2" step="0.05" value="1"></div>
+  <div class="rng"><span>Reaktion auf Musik</span><input type="range" id="sens" min="0" max="2" step="0.05" value="1"></div>
+  <button id="full">Vollbild</button>
+</div>
+<div class="msg" id="msg"></div>
+<audio id="audio" crossorigin="anonymous" loop></audio>
+<script>
+{
+const TARGETS = __TARGETS__;
+const $ = id => document.getElementById(id);
+const cv = $('cv'), msg = $('msg');
+const say = (t, ms = 3500) => { msg.textContent = t; msg.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => msg.classList.remove('show'), ms); };
+
+const gl = cv.getContext('webgl2', {antialias: false, preserveDrawingBuffer: true});
+if (!gl) { document.body.innerHTML = '<p style="padding:24px">Dieses Gerät unterstützt kein WebGL2.</p>'; throw 0; }
+
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+const FS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uOrb; uniform int uLen, uPer, uMax;
+uniform vec2 uRes, uOff; uniform float uScale, uRot, uPhase, uDens, uFlash;
+uniform vec3 uPa, uPb, uPc, uPd;
+out vec4 o;
+vec2 ref(int m){ return texelFetch(uOrb, ivec2(m,0), 0).xy; }
+void main(){
+  vec2 uv = (2.0*gl_FragCoord.xy - uRes) / uRes.y - uOff;
+  float cr = cos(uRot), sr = sin(uRot);
+  vec2 dc = vec2(cr*uv.x - sr*uv.y, sr*uv.x + cr*uv.y) * uScale;
+  vec2 dz = vec2(0.0), z = vec2(0.0);
+  int m = 0, i = 0; float r2 = 0.0; bool esc = false;
+  for (i = 0; i < 20000; i++) {
+    if (i >= uMax) break;
+    vec2 Z = ref(m);
+    dz = vec2(2.0*(Z.x*dz.x - Z.y*dz.y) + dz.x*dz.x - dz.y*dz.y,
+              2.0*(Z.x*dz.y + Z.y*dz.x) + 2.0*dz.x*dz.y) + dc;
+    m++; if (m >= uLen) m -= uPer;
+    z = ref(m) + dz;
+    r2 = dot(z, z);
+    if (r2 > 256.0) { esc = true; break; }
+    if (r2 < dot(dz, dz)) { dz = z; m = 0; }
+  }
+  if (!esc) { o = vec4(vec3(uFlash*0.08), 1.0); return; }
+  float mu = float(i) + 1.0 - log2(0.5*log2(r2));
+  float t = mu * uDens + uPhase;
+  vec3 col = uPa + uPb * cos(6.28318 * (uPc * t + uPd));
+  col *= 1.0 + uFlash * 0.35;
+  o = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+function sh(t, s){ const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x); return x; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw gl.getProgramInfoLog(prog);
+gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {}; for (const n of ['uOrb','uLen','uPer','uMax','uRes','uOff','uScale','uRot','uPhase','uDens','uFlash','uPa','uPb','uPc','uPd']) U[n] = gl.getUniformLocation(prog, n);
+const tex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.uniform1i(U.uOrb, 0);
+
+const PALS = [
+  [[.5,.5,.5],[.5,.5,.5],[1,1,1],[0,.10,.20]],
+  [[.5,.5,.5],[.5,.5,.5],[1,1,.5],[.8,.9,.3]],
+  [[.5,.5,.5],[.5,.5,.5],[1,.7,.4],[0,.15,.20]],
+];
+const S = { ti: 0, depth: 0, rot: 0, phase: 0, flash: 0, rewind: false, pulse: 0, sway: 0 };
+function setTarget(i){
+  S.ti = i; const T = TARGETS[i];
+  const data = new Float32Array(T.orbit.length * 4);
+  T.orbit.forEach((z, j) => { data[j*4] = z[0]; data[j*4+1] = z[1]; });
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, T.orbit.length, 1, 0, gl.RGBA, gl.FLOAT, data);
+  gl.uniform1i(U.uLen, T.orbit.length); gl.uniform1i(U.uPer, T.p);
+  // Iterationen je Zehnerpotenz Zoom: p·ln10/ln|λ|
+  T.perDec = T.p * Math.LN10 / Math.log(T.lamAbs);
+  const P = PALS[i % PALS.length];
+  gl.uniform3fv(U.uPa, P[0]); gl.uniform3fv(U.uPb, P[1]); gl.uniform3fv(U.uPc, P[2]); gl.uniform3fv(U.uPd, P[3]);
+  $('target').value = i;
+}
+$('target').innerHTML = TARGETS.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
+$('target').onchange = e => { S.depth = 0; setTarget(+e.target.value); };
+setTarget(0);
+
+const MAXDEPTH = 29.5; // float32-Deltas reichen bis ~1e30
+let q = 0.75;
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.max(64, Math.round(cv.clientWidth * dpr * q));
+  cv.height = Math.max(64, Math.round(cv.clientHeight * dpr * q));
+}
+const ro = new ResizeObserver(resize); ro.observe(cv);
+$('quality').onchange = e => { q = +e.target.value; resize(); };
+
+// ---------- Audio ----------
+let ac = null, an = null, srcEl = null, freq = null, wave = null;
+const audio = $('audio');
+const A = { level: 0, bass: 0, bassAvg: 0, cent: .3, beat: 0, lastBeat: 0, bands: new Array(8).fill(0) };
+function ensureAC(){
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = .55;
+    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); }
+  if (ac.state === 'suspended') ac.resume();
+}
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  ensureAC();
+  if (!srcEl) { srcEl = ac.createMediaElementSource(audio); srcEl.connect(an); an.connect(ac.destination); }
+  audio.src = URL.createObjectURL(f);
+  audio.play().then(() => { $('play').disabled = false; $('play').textContent = 'Pause'; say('Spielt: ' + f.name); })
+    .catch(() => { $('play').disabled = false; $('play').textContent = 'Abspielen'; });
+  S.depth = 0;
+};
+$('play').onclick = () => { ensureAC(); if (audio.paused) { audio.play(); $('play').textContent = 'Pause'; } else { audio.pause(); $('play').textContent = 'Abspielen'; } };
+let micStream = null;
+$('mic').onclick = async () => {
+  ensureAC();
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; $('mic').classList.remove('on'); return; }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    ac.createMediaStreamSource(micStream).connect(an);
+    $('mic').classList.add('on'); say('Mikrofon an – Musik daneben laufen lassen');
+  } catch (err) { say('Mikrofon ist hier gesperrt. Lade stattdessen eine Audiodatei, oder öffne die Seite direkt im Browser.', 6000); }
+};
+function analyse(dt){
+  if (!an) return;
+  an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
+  let s = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; s += v*v; }
+  const rms = Math.sqrt(s / wave.length);
+  const hz = ac.sampleRate / an.fftSize;
+  let b = 0, bn = 0, num = 0, den = 0;
+  for (let i = 1; i < freq.length; i++) { const f = i*hz, v = freq[i]/255;
+    if (f > 30 && f < 160) { b += v; bn++; }
+    if (f < 8000) { num += f*v; den += v; } }
+  b /= bn || 1;
+  A.level += (Math.min(1, rms*3) - A.level) * Math.min(1, dt*8);
+  A.bassAvg += (b - A.bassAvg) * Math.min(1, dt*1.5);
+  A.bass = b;
+  A.cent += ((den ? num/den/4000 : .3) - A.cent) * Math.min(1, dt*3);
+  const now = performance.now();
+  if (b > A.bassAvg * 1.25 && b > .35 && now - A.lastBeat > 280) { A.lastBeat = now; A.beat = 1; }
+  // 8 Bänder logarithmisch für die Anzeige
+  for (let k = 0; k < 8; k++) { const lo = Math.floor(2 ** (k + 1.5)), hi = Math.floor(2 ** (k + 2.5)); let m = 0;
+    for (let i = lo; i < hi && i < freq.length; i++) m = Math.max(m, freq[i]); A.bands[k] = m/255; }
+}
+const bars = [...$('meter').children];
+
+// ---------- Schleife ----------
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0;
+function frame(now){
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  analyse(dt);
+  const sens = +$('sens').value, spd = +$('speed').value, T = TARGETS[S.ti];
+  const playing = an && (micStream || !audio.paused);
+  // Zoomrate in Zehnerpotenzen pro Sekunde
+  let rate = .12 * spd;
+  if (playing) rate = spd * (.05 + .35 * A.level * sens) + S.pulse * sens;
+  S.pulse *= Math.exp(-dt * 4);
+  if (A.beat) { S.pulse += .25; S.flash = 1; S.phase += .06 * sens; A.beat = 0; }
+  S.flash *= Math.exp(-dt * 6);
+  if (S.rewind) {
+    S.depth -= dt * 6;
+    if (S.depth <= 0) { S.depth = 0; S.rewind = false; setTarget((S.ti + 1) % TARGETS.length); }
+  } else {
+    S.depth += rate * dt;
+    if (S.depth > MAXDEPTH) { S.rewind = true; say('Grenze erreicht – nächstes Ziel'); }
+  }
+  // Drehung folgt der Selbstähnlichkeit (arg λ) plus Klangfarbe
+  S.rot += dt * (playing ? (A.cent - .35) * 1.2 * sens : .05);
+  S.phase += dt * (.03 + (playing ? .25 * A.level * sens : 0));
+  S.sway += dt * (.15 + (playing ? .5 * A.level : 0));
+  const amp = playing ? .25 * Math.min(1, A.level * 2 * sens) : .08;
+  const off = [Math.sin(S.sway * 1.3) * amp, Math.cos(S.sway * .9) * amp * .7];
+  const iters = Math.min(20000, Math.round(300 + T.perDec * 1.6 * S.depth + 40 * S.depth));
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.uniform2f(U.uRes, cv.width, cv.height);
+  gl.uniform2f(U.uOff, off[0], off[1]);
+  gl.uniform1f(U.uScale, 2.2 * Math.pow(10, -S.depth));
+  gl.uniform1f(U.uRot, S.rot);
+  gl.uniform1f(U.uPhase, S.phase);
+  gl.uniform1f(U.uDens, 0.9 / Math.max(2.5, T.perDec));
+  gl.uniform1f(U.uFlash, S.flash);
+  gl.uniform1i(U.uMax, iters);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // Anzeige
+  fpsAcc += dt; fpsN++;
+  if (now - fpsT > 500) { $('fps').textContent = Math.round(fpsN / fpsAcc) + ' fps · ' + cv.width + '×' + cv.height; fpsAcc = 0; fpsN = 0; fpsT = now; }
+  $('depth').textContent = 'Zoom 10^' + S.depth.toFixed(1);
+  $('info').textContent = T.name + ' · ' + iters + ' Iterationen';
+  bars.forEach((el, k) => el.style.height = Math.max(4, A.bands[k] * 100) + '%');
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+cv.addEventListener('click', () => document.body.classList.toggle('hide'));
+$('full').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(() => say('Vollbild ist hier nicht erlaubt')); };
+window.__fz = { S, setTarget };
+}
+</script>
+</body>
+</html>
