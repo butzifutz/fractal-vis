@@ -13,6 +13,6 @@ for name,c0,k,p in T:
     lam=1
     for z in o[k:k+p]: lam*=2*z
     out.append(dict(name=name,k=k,p=p,orbit=[[float(z.real),float(z.imag)] for z in o[:k+p]],
-        lamAbs=float(abs(lam)),lamArg=float(arg(lam)),c=[mp.nstr(c.real,30),mp.nstr(c.imag,30)]))
+        lamAbs=float(abs(lam)),lamArg=float(arg(lam)),c=[str(int(mp.nint(c.real*mpf(2)**220))),str(int(mp.nint(c.imag*mpf(2)**220)))]))
     print(name,k,p,float(abs(lam)),out[-1]['c'])
 open('targets.json','w').write(json.dumps(out))

@@ -11,47 +11,52 @@
    IDEA: ein Messinstrument vor einem unendlichen Fenster
    PICTURE: der Zoom selbst, randlos
    COLOUR and TYPE: Schwarz, weiße Schrift, Akzent aus der Palette; Inter Tight
-   LAYOUT: Vollbild, Anzeige oben links, Bedienleiste unten, antippen blendet aus */
+   LAYOUT: Vollbild, Anzeige oben links, Bedienleiste unten, Tippen ins Bild setzt ein Ziel */
 :root{color-scheme:dark;--ink:#f2f2f2;--dim:#a9a9b0;--panel:rgba(12,12,16,.72);--acc:#ffb347}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.4 "Inter Tight",system-ui,sans-serif;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
-.hud{position:fixed;top:12px;left:12px;padding:10px 12px;background:var(--panel);border-radius:10px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;transition:opacity .3s}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;cursor:crosshair}
+.hud{position:fixed;top:12px;left:12px;padding:10px 12px;background:var(--panel);border-radius:10px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;transition:opacity .3s;max-width:calc(100% - 80px)}
 .hud b{font-size:26px;font-weight:700;display:block;line-height:1.1}
 .hud small{color:var(--dim);font-size:13px;display:block}
 .meter{display:flex;gap:3px;margin-top:8px;height:22px;align-items:flex-end}
 .meter i{flex:1;width:10px;background:var(--acc);border-radius:2px;height:4%;transition:height .06s}
-.bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(860px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s}
+.bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s}
 .hide .bar,.hide .hud{opacity:0;pointer-events:none}
+.tog{position:fixed;top:12px;right:12px;width:44px;padding:0!important;justify-content:center;background:var(--panel)!important}
 button,select,label.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 button:hover,label.btn:hover{background:rgba(255,255,255,.18)}
 button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.on{background:var(--acc);color:#111;border-color:var(--acc)}
-select{padding-right:8px}
 select option{background:#16161c}
-.grow{flex:1}
 .rng{display:flex;flex-direction:column;font-size:13px;color:var(--dim);min-width:120px;flex:1}
 input[type=range]{width:100%;accent-color:var(--acc);height:24px}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-.msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);padding:10px 14px;border-radius:10px;max-width:calc(100% - 24px);font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
+.msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);padding:10px 14px;border-radius:10px;max-width:calc(100% - 140px);font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center}
 .msg.show{opacity:1}
-@media(max-width:600px){.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:20px}.rng{min-width:40%}}
+.ring{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border:2px solid #fff;border-radius:50%;pointer-events:none;animation:ring 1s ease-out forwards}
+.ring.wait{animation:pulse .8s ease-in-out infinite alternate}
+@keyframes ring{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
+@keyframes pulse{from{transform:scale(.6);opacity:.9}to{transform:scale(1);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.ring,.ring.wait{animation:none;opacity:.7}}
+@media(max-width:600px){.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:20px}.rng{min-width:40%}.msg{top:auto;bottom:240px;max-width:calc(100% - 24px)}}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div class="hud" id="hud">
-  <b id="depth">10^0</b>
-  <small id="info">Ziel · Iterationen</small>
+  <b id="depth">Zoom 10^0</b>
+  <small id="info">–</small>
   <small id="fps">– fps</small>
   <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
+<button class="tog" id="tog" aria-label="Bedienung ein- oder ausblenden">◐</button>
 <div class="bar" id="bar">
+  <button id="demo">▶ Demo-Song</button>
   <label class="btn" id="fileBtn">♪ Musik laden<input type="file" id="file" accept="audio/*"></label>
   <button id="play" disabled>Pause</button>
-  <button id="demo">▶ Demo-Song</button>
   <button id="mic">Mikrofon</button>
-  <select id="target" aria-label="Zoomziel"></select>
+  <select id="target" aria-label="Startpunkt"></select>
   <select id="quality" aria-label="Qualität">
     <option value="0.5">Schnell</option>
     <option value="0.75" selected>Mittel</option>
@@ -62,30 +67,112 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   <button id="full">Vollbild</button>
 </div>
 <div class="msg" id="msg"></div>
-<audio id="audio" crossorigin="anonymous" loop></audio>
+<audio id="audio" loop></audio>
+
+<script id="workerSrc" type="text/plain">
+// Rechen-Worker: Festkomma-BigInt mit 220 Nachkommabits
+const F = 220n, P2 = 2 ** -220;
+const b2d = X => Number(X) * P2;
+function d2b(x){ if (!x) return 0n; const e = Math.floor(Math.log2(Math.abs(x))), sh = e - 52;
+  const m = BigInt(Math.round(x / 2 ** sh)), s = BigInt(sh) + F; return s >= 0n ? m << s : m >> -s; }
+const mul = (a, b) => (a * b) >> F;
+const LIM = 16n << F, out = (r, i) => r > LIM || r < -LIM || i > LIM || i < -LIM;
+// Ball-Methode: Perioden von Kernen in der Kreisscheibe (c, r)
+function ballPeriods(cr, ci, r, maxN){
+  let zr = 0n, zi = 0n, dr = 0, di = 0; const res = [];
+  for (let n = 1; n <= maxN; n++) {
+    const xr = b2d(zr), xi = b2d(zi);
+    const t = 2 * (xr * dr - xi * di) + 1; di = 2 * (xr * di + xi * dr); dr = t;
+    const a = mul(zr, zr), b = mul(zi, zi), c = mul(zr, zi);
+    zr = a - b + cr; zi = 2n * c + ci;
+    const yr = b2d(zr), yi = b2d(zi), az = yr * yr + yi * yi;
+    if (az > 1e4 || !isFinite(dr)) break;
+    if (az < r * r * (dr * dr + di * di)) { res.push(n); if (res.length >= 5) break; }
+  }
+  return res;
+}
+// Newton auf den Kern der Periode p
+function nucleus(cr, ci, p, r){
+  for (let k = 0; k < 60; k++) {
+    let zr = 0n, zi = 0n, dr = 0, di = 0;
+    for (let i = 0; i < p; i++) {
+      const xr = b2d(zr), xi = b2d(zi);
+      const t = 2 * (xr * dr - xi * di) + 1; di = 2 * (xr * di + xi * dr); dr = t;
+      const a = mul(zr, zr), b = mul(zi, zi), c = mul(zr, zi);
+      zr = a - b + cr; zi = 2n * c + ci;
+      if (out(zr, zi)) return null;
+    }
+    const yr = b2d(zr), yi = b2d(zi), den = dr * dr + di * di;
+    if (!den || !isFinite(den)) return null;
+    const sr = (yr * dr + yi * di) / den, si = (yi * dr - yr * di) / den, st = Math.hypot(sr, si);
+    if (!isFinite(st) || st > 8 * r) return null;
+    cr -= d2b(sr); ci -= d2b(si);
+    if (st < r * 1e-15) return [cr, ci];
+  }
+  return [cr, ci];
+}
+// Bahn (für die GPU) und komplexe Größe der Mini-Mandelbrot: size = 1/(b·l²)
+function orbitSize(cr, ci, p){
+  const o = new Float32Array(p * 2); let zr = 0n, zi = 0n;
+  let lr = 1, li = 0, br = 1, bi = 0;
+  for (let j = 0; j < p; j++) {
+    const xr = b2d(zr), xi = b2d(zi); o[2*j] = xr; o[2*j+1] = xi;
+    if (j > 0) { const t = 2 * (xr * lr - xi * li); li = 2 * (xr * li + xi * lr); lr = t;
+      const d = lr * lr + li * li; br += lr / d; bi -= li / d; }
+    const a = mul(zr, zr), b = mul(zi, zi), c = mul(zr, zi);
+    zr = a - b + cr; zi = 2n * c + ci;
+    if (out(zr, zi)) return null;
+  }
+  const l2r = lr * lr - li * li, l2i = 2 * lr * li;
+  const qr = br * l2r - bi * l2i, qi = br * l2i + bi * l2r, qd = qr * qr + qi * qi;
+  return { orbit: o, size: [qr / qd, -qi / qd] };
+}
+onmessage = e => {
+  const { id, cr, ci, r, maxN, maxSize, maxP } = e.data;
+  const ps = ballPeriods(cr, ci, r, maxN);
+  for (const p of ps) {
+    if (p > maxP) break;
+    const n = nucleus(cr, ci, p, r); if (!n) continue;
+    const dist = Math.hypot(b2d(n[0] - cr), b2d(n[1] - ci)); if (dist > 2 * r) continue;
+    const os = orbitSize(n[0], n[1], p); if (!os) continue;
+    const s = Math.hypot(os.size[0], os.size[1]);
+    if (!(s < maxSize) || !(s > 0)) continue;
+    postMessage({ id, ok: true, re: n[0], im: n[1], p, size: os.size, orbit: os.orbit }, [os.orbit.buffer]);
+    return;
+  }
+  postMessage({ id, ok: false, tried: ps });
+};
+</script>
+
 <script>
 {
-const TARGETS = [{"name": "Seepferdchen-Spirale", "k": 24, "p": 1, "orbit": [[0.0, 0.0], [-0.7756837680090538, 0.1364673682946901], [-0.1926218026656088, -0.07524367660351891], [-0.74424222001572, 0.16545451354780594], [-0.24916248200846752, -0.1098091006541901], [-0.7256598641549159, 0.1911879844269214], [-0.2856543749529515, -0.14100752531989383], [-0.7139684682761329, 0.21702620131252362], [-0.3130331663726304, -0.1734323607590902], [-0.7077727885182501, 0.2450475303744868], [-0.3347897399847893, -0.2104085794906321], [-0.7078713683332366, 0.2773526355311653], [-0.35152637833916844, -0.25619261095386076], [-0.7177476272481579, 0.3165842896664226], [-0.3607477240522866, -0.3179878771695465], [-0.7466611376269436, 0.3658941742249541], [-0.35205946029845314, -0.4099305524610606], [-0.8197809622644461, 0.4251072264132656], [-0.2843590958666121, -0.5605222539745831], [-1.0090088698077238, 0.4552465710013461], [0.035165690933122495, -0.7822282878851295], [-1.386328236557951, 0.08145217187286206], [1.1395877551660183, -0.08937152329794987], [0.5149892145386749, -0.06722601892706626], [-0.5149892145386749, 0.06722601892706626]], "lamAbs": 1.0387169560798428, "lamArg": 3.011787945773933, "c": ["-0.775683768009053797469483503935", "0.136467368294690124733274409618"]}, {"name": "Krone", "k": 37, "p": 4, "orbit": [[0.0, 0.0], [-0.10110375797210419, 0.9562940079523541], [-1.0053800177415995, 0.7629241720919775], [0.3276319297397653, -0.5777634273943008], [-0.32757165462151117, 0.5777065146518431], [-0.3275453861318097, 0.5778134501720931], [-0.32768616119564575, 0.5777737486548112], [-0.3275480423675984, 0.5776370844797282], [-0.3274806392794987, 0.5778862155118301], [-0.32781266694778033, 0.5778009133791056], [-0.3274965088624164, 0.577473091193018], [-0.32732496570705316, 0.5780531652969516], [-0.3281075867068055, 0.5778715429369976], [-0.3273846896539266, 0.5770859331931613], [-0.3269511972417281, 0.5784358096681746], [-0.32879465850078154, 0.578053446955358], [-0.3271436180504294, 0.576172236578581], [-0.3260552573449432, 0.5793118677633042], [-0.3303939672612351, 0.5785186476992664], [-0.326627410105274, 0.5740158656564233], [-0.3239125069653183, 0.5813153768349653], [-0.33411201314832445, 0.5797033658561495], [-0.3255289130270268, 0.5689222907622385], [-0.31880725768169976, 0.5858926981349989], [-0.3427359441494874, 0.5827203191760523], [-0.32319880094070386, 0.5568556104165643], [-0.30673446389499986, 0.5963438767848795], [-0.3626437460099708, 0.5904555692670023], [-0.3182310507303797, 0.5280439689694831], [-0.2786631894881871, 0.6202140337983568], [-0.4081160325168042, 0.6106323663051854], [-0.3074169487543171, 0.45787629062671387], [-0.21624927510876873, 0.6747761436095355], [-0.5096628529715928, 0.6644543041198491], [-0.2828470565363537, 0.2789986553384008], [-0.09894155026146066, 0.7984661110722194], [-0.7288624581347569, 0.7982910582309041], [-0.20713188874528052, -0.20739475806599206], [-0.1012127243101683, 1.042210143860513], [-1.1770617263755692, 0.7453241520247242], [0.7288624581347569, -0.7982910582309041]], "lamAbs": 7.3956780406771685, "lamArg": 1.0583294903321374, "c": ["-0.10110375797210418675706890936", "0.956294007952354092907194341188"]}, {"name": "Dendrit", "k": 2, "p": 2, "orbit": [[0.0, 0.0], [0.0, 1.0], [-1.0, 1.0], [0.0, -1.0]], "lamAbs": 5.656854249492381, "lamArg": 0.7853981633974483, "c": ["0.0", "1.0"]}];
+const TARGETS = [{"name": "Seepferdchen-Spirale", "k": 24, "p": 1, "orbit": [[0.0, 0.0], [-0.7756837680090538, 0.1364673682946901], [-0.1926218026656088, -0.07524367660351891], [-0.74424222001572, 0.16545451354780594], [-0.24916248200846752, -0.1098091006541901], [-0.7256598641549159, 0.1911879844269214], [-0.2856543749529515, -0.14100752531989383], [-0.7139684682761329, 0.21702620131252362], [-0.3130331663726304, -0.1734323607590902], [-0.7077727885182501, 0.2450475303744868], [-0.3347897399847893, -0.2104085794906321], [-0.7078713683332366, 0.2773526355311653], [-0.35152637833916844, -0.25619261095386076], [-0.7177476272481579, 0.3165842896664226], [-0.3607477240522866, -0.3179878771695465], [-0.7466611376269436, 0.3658941742249541], [-0.35205946029845314, -0.4099305524610606], [-0.8197809622644461, 0.4251072264132656], [-0.2843590958666121, -0.5605222539745831], [-1.0090088698077238, 0.4552465710013461], [0.035165690933122495, -0.7822282878851295], [-1.386328236557951, 0.08145217187286206], [1.1395877551660183, -0.08937152329794987], [0.5149892145386749, -0.06722601892706626], [-0.5149892145386749, 0.06722601892706626]], "lamAbs": 1.0387169560798428, "lamArg": 3.011787945773933, "c": ["-1307024563506158749778157203520056124250666601390302960830598723417", "229947060689453119902457233049699502785635320414643213519413531475"]}, {"name": "Krone", "k": 37, "p": 4, "orbit": [[0.0, 0.0], [-0.10110375797210419, 0.9562940079523541], [-1.0053800177415995, 0.7629241720919775], [0.3276319297397653, -0.5777634273943008], [-0.32757165462151117, 0.5777065146518431], [-0.3275453861318097, 0.5778134501720931], [-0.32768616119564575, 0.5777737486548112], [-0.3275480423675984, 0.5776370844797282], [-0.3274806392794987, 0.5778862155118301], [-0.32781266694778033, 0.5778009133791056], [-0.3274965088624164, 0.577473091193018], [-0.32732496570705316, 0.5780531652969516], [-0.3281075867068055, 0.5778715429369976], [-0.3273846896539266, 0.5770859331931613], [-0.3269511972417281, 0.5784358096681746], [-0.32879465850078154, 0.578053446955358], [-0.3271436180504294, 0.576172236578581], [-0.3260552573449432, 0.5793118677633042], [-0.3303939672612351, 0.5785186476992664], [-0.326627410105274, 0.5740158656564233], [-0.3239125069653183, 0.5813153768349653], [-0.33411201314832445, 0.5797033658561495], [-0.3255289130270268, 0.5689222907622385], [-0.31880725768169976, 0.5858926981349989], [-0.3427359441494874, 0.5827203191760523], [-0.32319880094070386, 0.5568556104165643], [-0.30673446389499986, 0.5963438767848795], [-0.3626437460099708, 0.5904555692670023], [-0.3182310507303797, 0.5280439689694831], [-0.2786631894881871, 0.6202140337983568], [-0.4081160325168042, 0.6106323663051854], [-0.3074169487543171, 0.45787629062671387], [-0.21624927510876873, 0.6747761436095355], [-0.5096628529715928, 0.6644543041198491], [-0.2828470565363537, 0.2789986553384008], [-0.09894155026146066, 0.7984661110722194], [-0.7288624581347569, 0.7982910582309041], [-0.20713188874528052, -0.20739475806599206], [-0.1012127243101683, 1.042210143860513], [-1.1770617263755692, 0.7453241520247242], [0.7288624581347569, -0.7982910582309041]], "lamAbs": 7.3956780406771685, "lamArg": 1.0583294903321374, "c": ["-170359495173527199879935427872007981503648970851772766490524331615", "1611352215781949759679772620771285619598008909147532537479118839665"]}, {"name": "Dendrit", "k": 2, "p": 2, "orbit": [[0.0, 0.0], [0.0, 1.0], [-1.0, 1.0], [0.0, -1.0]], "lamAbs": 5.656854249492381, "lamArg": 0.7853981633974483, "c": ["0", "1684996666696914987166688442938726917102321526408785780068975640576"]}];
 const $ = id => document.getElementById(id);
 const cv = $('cv'), msg = $('msg');
 const say = (t, ms = 3500) => { msg.textContent = t; msg.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => msg.classList.remove('show'), ms); };
 
+// ---------- Festkomma-Helfer (wie im Worker) ----------
+const F = 220n, P2 = 2 ** -220;
+const b2d = X => Number(X) * P2;
+function d2b(x){ if (!x) return 0n; const e = Math.floor(Math.log2(Math.abs(x))), sh = e - 52;
+  const m = BigInt(Math.round(x / 2 ** sh)), s = BigInt(sh) + F; return s >= 0n ? m << s : m >> -s; }
+
+// ---------- WebGL ----------
 const gl = cv.getContext('webgl2', {antialias: false, preserveDrawingBuffer: true});
 if (!gl) { document.body.innerHTML = '<p style="padding:24px">Dieses Gerät unterstützt kein WebGL2.</p>'; throw 0; }
-
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uOrb; uniform int uLen, uPer, uMax;
-uniform vec2 uRes, uOff; uniform float uScale, uRot, uPhase, uDens, uFlash;
+uniform vec2 uRes, uOff, uCR; uniform float uScale, uRot, uPhase, uDens, uFlash;
 uniform vec3 uPa, uPb, uPc, uPd;
 out vec4 o;
-vec2 ref(int m){ return texelFetch(uOrb, ivec2(m,0), 0).xy; }
+vec2 ref(int m){ return texelFetch(uOrb, ivec2(m & 4095, m >> 12), 0).xy; }
 void main(){
   vec2 uv = (2.0*gl_FragCoord.xy - uRes) / uRes.y - uOff;
   float cr = cos(uRot), sr = sin(uRot);
-  vec2 dc = vec2(cr*uv.x - sr*uv.y, sr*uv.x + cr*uv.y) * uScale;
+  vec2 dc = (vec2(cr*uv.x - sr*uv.y, sr*uv.x + cr*uv.y) + uCR) * uScale;
   vec2 dz = vec2(0.0), z = vec2(0.0);
   int m = 0, i = 0; float r2 = 0.0; bool esc = false;
   for (i = 0; i < 20000; i++) {
@@ -111,39 +198,139 @@ const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
 if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw gl.getProgramInfoLog(prog);
 gl.useProgram(prog);
-const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
 const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-const U = {}; for (const n of ['uOrb','uLen','uPer','uMax','uRes','uOff','uScale','uRot','uPhase','uDens','uFlash','uPa','uPb','uPc','uPd']) U[n] = gl.getUniformLocation(prog, n);
+const U = {}; for (const n of ['uOrb','uLen','uPer','uMax','uRes','uOff','uCR','uScale','uRot','uPhase','uDens','uFlash','uPa','uPb','uPc','uPd']) U[n] = gl.getUniformLocation(prog, n);
 const tex = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, tex);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 gl.uniform1i(U.uOrb, 0);
-
+function uploadOrbit(pairs, len, per){
+  const w = Math.min(len, 4096), h = Math.ceil(len / 4096), data = new Float32Array(w * h * 2);
+  data.set(pairs.subarray(0, len * 2));
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, data);
+  gl.uniform1i(U.uLen, len); gl.uniform1i(U.uPer, per);
+}
 const PALS = [
   [[.5,.5,.5],[.5,.5,.5],[1,1,1],[0,.10,.20]],
   [[.5,.5,.5],[.5,.5,.5],[1,1,.5],[.8,.9,.3]],
   [[.5,.5,.5],[.5,.5,.5],[1,.7,.4],[0,.15,.20]],
+  [[.8,.5,.4],[.2,.4,.2],[2,1,1],[0,.25,.25]],
 ];
-const S = { ti: 0, depth: 0, rot: 0, phase: 0, flash: 0, rewind: false, pulse: 0, sway: 0 };
-function setTarget(i){
-  S.ti = i; const T = TARGETS[i];
-  const data = new Float32Array(T.orbit.length * 4);
-  T.orbit.forEach((z, j) => { data[j*4] = z[0]; data[j*4+1] = z[1]; });
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, T.orbit.length, 1, 0, gl.RGBA, gl.FLOAT, data);
-  gl.uniform1i(U.uLen, T.orbit.length); gl.uniform1i(U.uPer, T.p);
-  // Iterationen je Zehnerpotenz Zoom: p·ln10/ln|λ|
-  T.perDec = T.p * Math.LN10 / Math.log(T.lamAbs);
-  const P = PALS[i % PALS.length];
-  gl.uniform3fv(U.uPa, P[0]); gl.uniform3fv(U.uPb, P[1]); gl.uniform3fv(U.uPc, P[2]); gl.uniform3fv(U.uPd, P[3]);
-  $('target').value = i;
-}
-$('target').innerHTML = TARGETS.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
-$('target').onchange = e => { S.depth = 0; setTarget(+e.target.value); };
-setTarget(0);
+function setPal(i){ const P = PALS[i % PALS.length]; gl.uniform3fv(U.uPa, P[0]); gl.uniform3fv(U.uPb, P[1]); gl.uniform3fv(U.uPc, P[2]); gl.uniform3fv(U.uPd, P[3]); }
 
-const MAXDEPTH = 29.5; // float32-Deltas reichen bis ~1e30
+// ---------- Audio-Zustand ----------
+const A = { level: 0, bass: 0, bassAvg: 0, cent: .3, beat: 0, lastBeat: 0, bands: new Array(8).fill(0) };
+
+// ---------- Ziele ----------
+// Ziel T = exakter Punkt (BigInt); die Referenzbahn ist die Bahn von T.
+// Kamera: Bildmitte C = T − p·scale, p = Bildposition des Ziels, läuft gegen 0.
+const MAXDEPTH = 29.5;   // float32-Deltas reichen bis ~1e30
+const MAXP = 5000;       // höhere Perioden sprengen das Iterationsbudget
+const TEMPL = [          // Stellen der großen Menge, übertragen auf jede Mini-Mandelbrot
+  {n: 'Seepferdchen-Tal', c: [-0.7445, 0.1215]},
+  {n: 'Elefanten-Tal',    c: [0.2735, 0.0065]},
+  {n: 'Spiralen',         c: [-0.7756, 0.1365]},
+  {n: 'Krone',            c: [-0.1012, 0.9563]},
+  {n: 'Doppelspirale',    c: [-0.7473, 0.0844]},
+  {n: 'Antenne',          c: [-1.7687, 0.0021]},
+];
+const S = { depth: 0, p: [0, 0], off: [0, 0], rot: 0, phase: 0, flash: 0, rewind: false, pulse: 0, sway: 0,
+  T: null, stack: [], back: null, backs: 0, next: null, nextName: '', wait: false, fails: 0, pal: 0 };
+const scale = () => 2.2 * Math.pow(10, -S.depth);
+function mPoint(i){
+  const t = TARGETS[i];
+  return { kind: 'M', name: t.name, re: BigInt(t.c[0]), im: BigInt(t.c[1]), orbit: new Float32Array(t.orbit.flat()),
+    len: t.orbit.length, per: t.p, perDec: t.p * Math.LN10 / Math.log(t.lamAbs) };
+}
+function mini(d, from){
+  const sAbs = Math.hypot(d.size[0], d.size[1]);
+  return { kind: 'mini', name: 'Mini-Mandelbrot · Periode ' + d.p, from, re: d.re, im: d.im, p: d.p, size: d.size, sAbs,
+    arrive: Math.log10(2.2 / (3 * sAbs)), orbit: d.orbit, len: d.p, per: d.p };
+}
+function useTarget(T, keepView, push = true, arriveM){
+  const old = S.T;
+  if (old && push) S.stack.push(old);
+  if (keepView && old) {   // Kamera bleibt stehen, das neue Ziel bekommt seine Bildposition
+    const sc = scale();
+    S.p = [S.p[0] + b2d(T.re - old.re) / sc, S.p[1] + b2d(T.im - old.im) / sc];
+  } else S.p = [0, 0];
+  S.T = T; uploadOrbit(T.orbit, T.len, T.per);
+  if (T.kind === 'M') T.arrive = arriveM ?? S.depth + 3 + Math.random() * 3;   // Spiralphase: 3–6 Zehnerpotenzen
+  S.next = null; requestNext();
+}
+
+// ---------- Worker ----------
+let worker = null, jobId = 0;
+const wsrc = URL.createObjectURL(new Blob([$('workerSrc').textContent], {type: 'text/javascript'}));
+function job(kind, cr, ci, r, maxSize){
+  if (worker) worker.terminate();
+  worker = new Worker(wsrc); const id = ++jobId;
+  worker.onmessage = e => onResult(e.data, kind, id);
+  worker.onerror = () => onResult({ ok: false }, kind, id);
+  worker.postMessage({ id, cr, ci, r, maxN: MAXP, maxSize, maxP: MAXP });
+}
+function requestNext(){
+  const T = S.T;
+  if (T.kind === 'M') {    // Mini-Mandelbrot nahe dem Spiralpunkt, sichtbar am Ende der Spiralphase
+    const r = 2.2 * Math.pow(10, -T.arrive) * 0.5 * (1 + S.fails);
+    S.nextName = 'Mini-Mandelbrot'; job('next', T.re, T.im, r, r * 0.3);
+  } else {                 // eine Stelle der großen Menge auf diese Mini-Mandelbrot übertragen
+    const pick = TEMPL[(Math.floor(A.cent * 7) + S.fails + Math.floor(Math.random() * 3)) % TEMPL.length];
+    const [sr, si] = T.size, [tr, ti] = pick.c;
+    const r = T.sAbs * 0.04;
+    S.nextName = pick.n;
+    job('next', T.re + d2b(sr * tr - si * ti), T.im + d2b(sr * ti + si * tr), r, r * 0.5);
+  }
+}
+// Sackgasse: eine Ebene herauszoomen und dort ein anderes Tal wählen
+function backtrack(why){
+  const parent = S.stack.pop();
+  if (!parent || S.backs >= 4) { S.rewind = true; say(why + ' – neuer Start'); return; }
+  S.backs++; S.fails = 0; S.next = null;
+  S.back = { to: Math.max(0.5, parent.arrive - 1.5), parent };
+  say('↩ ' + why + ' – eine Ebene zurück, anderes Tal', 2500);
+}
+function onResult(d, kind, id){
+  if (id !== jobId) return;
+  if (kind === 'tap') {
+    if (!d.ok) {
+      if (S.tapTry === 0) { S.tapTry = 1; const sc = scale(); job('tap', S.tapG[0], S.tapG[1], sc * 0.2, sc * 0.05); return; }
+      ringDone(); say('Dort ist keine Mini-Mandelbrot zu finden – näher an einer Struktur tippen'); requestNext(); return;
+    }
+    ringDone();
+    const T = mini(d, 'Tipp-Ziel');
+    if (T.arrive > MAXDEPTH) { say('Zu tief für die Rechengenauigkeit – anderes Ziel wählen'); requestNext(); return; }
+    useTarget(T, true); say('Neues Ziel: Mini-Mandelbrot, Periode ' + d.p);
+    return;
+  }
+  if (!d.ok) { S.fails++; if (S.fails < 6) requestNext(); else S.next = 'fail'; return; }
+  S.next = mini(d, S.nextName);
+}
+
+$('target').innerHTML = TARGETS.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
+$('target').onchange = () => restart();
+function restart(){ S.depth = 0; S.rewind = false; S.back = null; S.backs = 0; S.stack = []; S.fails = 0; S.T = null; S.pal = +$('target').value; setPal(S.pal); useTarget(mPoint(+$('target').value), false); }
+
+// ---------- Tippen ins Bild = neues Ziel ----------
+let ringEl = null;
+function ringDone(){ if (!ringEl) return; const r = ringEl; ringEl = null; r.className = 'ring'; setTimeout(() => r.remove(), 1000); }
+cv.addEventListener('click', e => {
+  if (S.rewind || S.back || !S.T) return;
+  const rect = cv.getBoundingClientRect(), h = rect.height;
+  const ux = (2 * (e.clientX - rect.left) - rect.width) / h - S.off[0], uy = -(2 * (e.clientY - rect.top) - h) / h - S.off[1];
+  const c = Math.cos(S.rot), s = Math.sin(S.rot), wx = c * ux - s * uy, wy = s * ux + c * uy, sc = scale();
+  S.tapG = [S.T.re + d2b((wx - S.p[0]) * sc), S.T.im + d2b((wy - S.p[1]) * sc)];
+  S.tapTry = 0; S.next = null;
+  if (ringEl) ringEl.remove();
+  ringEl = document.createElement('div'); ringEl.className = 'ring wait';
+  ringEl.style.left = e.clientX + 'px'; ringEl.style.top = e.clientY + 'px'; document.body.appendChild(ringEl);
+  job('tap', S.tapG[0], S.tapG[1], sc * 0.08, sc * 0.03);
+});
+$('tog').onclick = () => document.body.classList.toggle('hide');
+
 let q = 0.75;
 function resize(){
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -156,7 +343,6 @@ $('quality').onchange = e => { q = +e.target.value; resize(); };
 // ---------- Audio ----------
 let ac = null, an = null, srcEl = null, freq = null, wave = null;
 const audio = $('audio');
-const A = { level: 0, bass: 0, bassAvg: 0, cent: .3, beat: 0, lastBeat: 0, bands: new Array(8).fill(0) };
 function ensureAC(){
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = .55;
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); }
@@ -164,13 +350,12 @@ function ensureAC(){
 }
 $('file').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
-  ensureAC();
-  if (Demo.on) $('demo').click();
-  if (!srcEl) { srcEl = ac.createMediaElementSource(audio); srcEl.connect(an); an.connect(ac.destination); }
+  ensureAC(); if (Demo.on) $('demo').click();
+  if (!srcEl) { srcEl = ac.createMediaElementSource(audio); srcEl.connect(an); srcEl.connect(ac.destination); }
   audio.src = URL.createObjectURL(f);
   audio.play().then(() => { $('play').disabled = false; $('play').textContent = 'Pause'; say('Spielt: ' + f.name); })
     .catch(() => { $('play').disabled = false; $('play').textContent = 'Abspielen'; });
-  S.depth = 0;
+  restart();
 };
 $('play').onclick = () => { ensureAC(); if (audio.paused) { audio.play(); $('play').textContent = 'Pause'; } else { audio.pause(); $('play').textContent = 'Abspielen'; } };
 let micStream = null;
@@ -181,18 +366,16 @@ $('mic').onclick = async () => {
     micStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
     ac.createMediaStreamSource(micStream).connect(an);
     $('mic').classList.add('on'); say('Mikrofon an – Musik daneben laufen lassen');
-  } catch (err) { say('Mikrofon ist hier gesperrt. Lade stattdessen eine Audiodatei, oder öffne die Seite direkt im Browser.', 6000); }
+  } catch (err) { say('Mikrofon ist hier gesperrt. Lade eine Audiodatei oder nutze den Demo-Song.', 6000); }
 };
 
 // ---------- Demo-Song: live erzeugt, 124 BPM, ca. 3 Minuten ----------
 const Demo = (() => {
   let on = false, timer = null, master = null, step = 0, next = 0, noise = null;
   const BPM = 124, S16 = 60 / BPM / 4, BARS = 88;
-  const CH = [[57,60,64],[53,57,60],[48,52,55],[55,59,62]];     // Am F C G
-  const BASS = [33,29,36,31];
-  const ARP = [0,1,2,1,0,2,1,2];
+  const CH = [[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+  const BASS = [33,29,36,31], ARP = [0,1,2,1,0,2,1,2];
   const mtof = m => 440 * 2 ** ((m - 69) / 12);
-  // Arrangement: welche Spuren in welchem Takt
   function parts(bar){
     const b = bar % BARS;
     if (b < 8)  return {pad:1, hat:1};
@@ -227,10 +410,10 @@ const Demo = (() => {
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.035, t + .6); g.gain.exponentialRampToValueAtTime(0.0001, t + 16*S16 + .4);
         o.connect(fl).connect(g).connect(master); o.start(t); o.stop(t + 16*S16 + .5); }
       if (P.arp) tone(t, 'square', mtof(ch[ARP[s % 8]] + 12), .07, .004, .12, 2600);
-      if (P.rise && s === 0 && bar % 8 === 4) { // Noise-Anstieg vor dem Drop
+      if (P.rise && s === 0 && bar % 8 === 4) {
         const s2 = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), L = 64*S16;
         s2.buffer = noise; s2.loop = true; fl.type = 'bandpass'; fl.frequency.setValueAtTime(400, t); fl.frequency.exponentialRampToValueAtTime(9000, t + L);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + L);g.gain.exponentialRampToValueAtTime(0.0001, t + L + .05);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + L); g.gain.exponentialRampToValueAtTime(0.0001, t + L + .05);
         s2.connect(fl).connect(g).connect(master); s2.start(t); s2.stop(t + L + .1); }
       step++; next += S16;
     }
@@ -247,15 +430,15 @@ const Demo = (() => {
 $('demo').onclick = () => {
   if (Demo.on) { Demo.stop(); $('demo').classList.remove('on'); $('demo').textContent = '▶ Demo-Song'; return; }
   if (!audio.paused) { audio.pause(); $('play').textContent = 'Abspielen'; }
-  Demo.start(); S.depth = 0; $('demo').classList.add('on'); $('demo').textContent = '■ Demo-Song';
+  Demo.start(); restart(); $('demo').classList.add('on'); $('demo').textContent = '■ Demo-Song';
   say('Demo-Song: live erzeugt, 124 BPM, ca. 3 Minuten');
 };
+
 function analyse(dt){
   if (!an) return;
   an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
   let s = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; s += v*v; }
-  const rms = Math.sqrt(s / wave.length);
-  const hz = ac.sampleRate / an.fftSize;
+  const rms = Math.sqrt(s / wave.length), hz = ac.sampleRate / an.fftSize;
   let b = 0, bn = 0, num = 0, den = 0;
   for (let i = 1; i < freq.length; i++) { const f = i*hz, v = freq[i]/255;
     if (f > 30 && f < 160) { b += v; bn++; }
@@ -267,7 +450,6 @@ function analyse(dt){
   A.cent += ((den ? num/den/4000 : .3) - A.cent) * Math.min(1, dt*3);
   const now = performance.now();
   if (b > A.bassAvg * 1.25 && b > .35 && now - A.lastBeat > 280) { A.lastBeat = now; A.beat = 1; }
-  // 8 Bänder logarithmisch für die Anzeige
   for (let k = 0; k < 8; k++) { const lo = Math.floor(2 ** (k + 1.5)), hi = Math.floor(2 ** (k + 2.5)); let m = 0;
     for (let i = lo; i < hi && i < freq.length; i++) m = Math.max(m, freq[i]); A.bands[k] = m/255; }
 }
@@ -278,51 +460,69 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0;
 function frame(now){
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   analyse(dt);
-  const sens = +$('sens').value, spd = +$('speed').value, T = TARGETS[S.ti];
+  const sens = +$('sens').value, spd = +$('speed').value;
   const playing = an && (micStream || !audio.paused || Demo.on);
-  // Zoomrate in Zehnerpotenzen pro Sekunde
-  let rate = .12 * spd;
+  let rate = .12 * spd;    // Zehnerpotenzen pro Sekunde
   if (playing) rate = spd * (.05 + .35 * A.level * sens) + S.pulse * sens;
   S.pulse *= Math.exp(-dt * 4);
   if (A.beat) { S.pulse += .25; S.flash = 1; S.phase += .06 * sens; A.beat = 0; }
   S.flash *= Math.exp(-dt * 6);
+  S.wait = false;
   if (S.rewind) {
     S.depth -= dt * 6;
-    if (S.depth <= 0) { S.depth = 0; S.rewind = false; setTarget((S.ti + 1) % TARGETS.length); }
+    if (S.depth <= 0) { $('target').value = (+$('target').value + 1) % TARGETS.length; restart(); S.pal++; setPal(S.pal); }
+  } else if (S.back) {           // herauszoomen, Kamera bleibt auf dem alten Ziel
+    S.depth -= dt * 3;
+    if (S.depth <= S.back.to) {
+      S.depth = S.back.to; const P = S.back.parent; S.back = null;
+      useTarget(P, true, false, P.kind === 'M' ? S.depth + 2 + Math.random() * 3 : undefined);
+    }
   } else {
     S.depth += rate * dt;
-    if (S.depth > MAXDEPTH) { S.rewind = true; say('Grenze erreicht – nächstes Ziel'); }
+    if (S.depth >= S.T.arrive) {   // angekommen: nächstes Ziel übernehmen oder kurz warten
+      const N = S.next;
+      if (N === 'fail') backtrack('Keine weitere Struktur');
+      else if (N) {
+        if (N.arrive > MAXDEPTH) backtrack('Genauigkeitsgrenze');
+        else { S.fails = 0; useTarget(N, true); say('→ ' + N.from + ' · Periode ' + N.p, 2500); }
+      } else { S.depth = S.T.arrive; S.wait = true; }
+    }
+    if (S.depth > MAXDEPTH) { S.rewind = true; say('Genauigkeitsgrenze erreicht – neuer Start'); }
   }
-  // Drehung folgt der Selbstähnlichkeit (arg λ) plus Klangfarbe
+  const T = S.T;
+  const k = Math.exp(-dt * 0.9); S.p[0] *= k; S.p[1] *= k;   // Ziel in die Bildmitte ziehen
   S.rot += dt * (playing ? (A.cent - .35) * 1.2 * sens : .05);
   S.phase += dt * (.03 + (playing ? .25 * A.level * sens : 0));
   S.sway += dt * (.15 + (playing ? .5 * A.level : 0));
-  const amp = playing ? .25 * Math.min(1, A.level * 2 * sens) : .08;
-  const off = [Math.sin(S.sway * 1.3) * amp, Math.cos(S.sway * .9) * amp * .7];
-  const iters = Math.min(20000, Math.round(300 + T.perDec * 1.6 * S.depth + 40 * S.depth));
+  const amp = playing ? .2 * Math.min(1, A.level * 2 * sens) : .05;
+  S.off = [Math.sin(S.sway * 1.3) * amp, Math.cos(S.sway * .9) * amp * .7];
+  let iters, dens;
+  if (T.kind === 'M') { iters = 300 + T.perDec * 1.6 * S.depth + 40 * S.depth; dens = .9 / Math.max(2.5, T.perDec); }
+  else { iters = 300 + 4 * T.p + 40 * S.depth; dens = .9 / Math.max(6, T.p * .6); }
+  if (S.rewind) iters = Math.min(iters, 300 + 120 * S.depth);
+  iters = Math.min(20000, Math.round(iters));
   gl.viewport(0, 0, cv.width, cv.height);
   gl.uniform2f(U.uRes, cv.width, cv.height);
-  gl.uniform2f(U.uOff, off[0], off[1]);
-  gl.uniform1f(U.uScale, 2.2 * Math.pow(10, -S.depth));
+  gl.uniform2f(U.uOff, S.off[0], S.off[1]);
+  gl.uniform2f(U.uCR, -S.p[0], -S.p[1]);
+  gl.uniform1f(U.uScale, scale());
   gl.uniform1f(U.uRot, S.rot);
   gl.uniform1f(U.uPhase, S.phase);
-  gl.uniform1f(U.uDens, 0.9 / Math.max(2.5, T.perDec));
+  gl.uniform1f(U.uDens, dens);
   gl.uniform1f(U.uFlash, S.flash);
   gl.uniform1i(U.uMax, iters);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  // Anzeige
   fpsAcc += dt; fpsN++;
-  if (now - fpsT > 500) { $('fps').textContent = Math.round(fpsN / fpsAcc) + ' fps · ' + cv.width + '×' + cv.height; fpsAcc = 0; fpsN = 0; fpsT = now; }
+  if (now - fpsT > 500) { $('fps').textContent = Math.round(fpsN / fpsAcc) + ' fps · ' + cv.width + '×' + cv.height + ' · ' + iters + ' It.'; fpsAcc = 0; fpsN = 0; fpsT = now; }
   $('depth').textContent = 'Zoom 10^' + S.depth.toFixed(1);
-  $('info').textContent = T.name + ' · ' + iters + ' Iterationen';
-  bars.forEach((el, k) => el.style.height = Math.max(4, A.bands[k] * 100) + '%');
+  $('info').textContent = (T.from ? T.from + ' · ' : '') + T.name + (S.wait ? ' · sucht weiter …' : '');
+  bars.forEach((el, i) => el.style.height = Math.max(4, A.bands[i] * 100) + '%');
   requestAnimationFrame(frame);
 }
+restart();
 requestAnimationFrame(frame);
-
-cv.addEventListener('click', () => document.body.classList.toggle('hide'));
 $('full').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(() => say('Vollbild ist hier nicht erlaubt')); };
-window.__fz = { S, setTarget, A };
+window.__fz = { S, A, scale };
 }
 </script>
 </body>
