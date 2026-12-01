@@ -23,19 +23,21 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .meter{display:flex;gap:3px;margin-top:8px;height:22px;align-items:flex-end}
 .meter i{flex:1;width:10px;background:var(--acc);border-radius:2px;height:4%;transition:height .06s}
 .bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s}
-.hide .bar,.hide .hud,.reading .bar{opacity:0;pointer-events:none}
+.hide .bar,.hide .hud,.reading .bar,.reading .tog{opacity:0;pointer-events:none}
 .tog{position:fixed;top:12px;right:12px;width:44px;font-size:20px!important;padding:0!important;justify-content:center;background:var(--panel)!important}
 .infob{right:64px}
 .about{position:fixed;inset:0;z-index:5;display:flex;justify-content:flex-end;pointer-events:none}
 .about[hidden]{display:none}
-.sheet{pointer-events:auto;width:min(520px,100%);height:100%;overflow-y:auto;background:linear-gradient(90deg,rgba(8,8,12,.25),rgba(8,8,12,.6) 18%);padding:20px clamp(18px,4vw,32px) 40px;line-height:1.6;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
-.sheet h2{font-size:28px;line-height:1.1;margin:8px 0 6px}
-.sheet h3{font-size:19px;margin:28px 0 6px;scroll-margin-top:70px}
+.sheet{pointer-events:auto;width:min(520px,100%);height:100%;display:flex;flex-direction:column;background:linear-gradient(90deg,rgba(8,8,12,.25),rgba(8,8,12,.6) 18%);line-height:1.6;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
+.shead{flex:none;padding:14px clamp(16px,4vw,32px) 4px;background:rgba(8,8,12,.78);border-bottom:1px solid rgba(255,255,255,.12);text-shadow:none}
+.sbody{flex:1;overflow-y:auto;padding:4px clamp(18px,4vw,32px) 40px;overscroll-behavior:contain}
+.sheet h2{font-size:26px;line-height:1.1;margin:6px 0 8px}
+.sheet h3{font-size:19px;margin:28px 0 6px;scroll-margin-top:8px}
 .sheet p,.sheet li{font-size:16px;color:#f0f0f4;max-width:62ch}
 .sheet ul{padding-left:20px}
 .sheet .f{font-family:ui-serif,Georgia,serif;font-style:italic;white-space:nowrap}
-.sheet .now{background:rgba(255,179,71,.12);border-left:3px solid var(--acc);padding:8px 12px;border-radius:6px;font-size:14px;color:#f2f2f2;font-variant-numeric:tabular-nums}
-.chips{position:sticky;top:-20px;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:0 -4px}
+.sheet .now{margin:0;background:rgba(255,179,71,.12);border-left:3px solid var(--acc);padding:8px 12px;border-radius:6px;font-size:14px;color:#f2f2f2;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 8px;margin:0 -4px}
 .chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(20,20,26,.8);text-shadow:none}
 .chips a:focus-visible{outline:2px solid var(--acc)}
 .close{float:right}
@@ -54,7 +56,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 @keyframes ring{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
 @keyframes pulse{from{transform:scale(.6);opacity:.9}to{transform:scale(1);opacity:.4}}
 @media(prefers-reduced-motion:reduce){.ring,.ring.wait{animation:none;opacity:.7}}
-@media(max-width:600px){.about{align-items:flex-end}.sheet{height:58vh;border-radius:16px 16px 0 0;background:rgba(8,8,12,.55)}.sheet h2{font-size:22px}.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:20px}.rng{min-width:40%}.msg{top:auto;bottom:240px;max-width:calc(100% - 24px)}}
+@media(max-width:600px){.reading .hud{opacity:0}.about{align-items:flex-end}.sheet{background:rgba(8,8,12,.5)}.sheet h2{font-size:22px}.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:20px}.rng{min-width:40%}.msg{top:auto;bottom:240px;max-width:calc(100% - 24px)}}
 </style>
 </head>
 <body>
@@ -69,12 +71,15 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <button class="tog infob" id="infoBtn" aria-label="Hintergrundinfos">ⓘ</button>
 <div class="about" id="about" hidden>
  <div class="sheet" role="dialog" aria-label="Hintergrund">
+  <div class="shead">
   <button class="close" id="closeInfo">Schließen</button>
   <h2>Was du hier siehst</h2>
   <p class="now">Gerade: Zoom 10<sup id="nexp">0</sup> · <span id="ntxt">–</span></p>
   <nav class="chips">
    <a href="#i-menge">Die Menge</a><a href="#i-farben">Farben</a><a href="#i-genau">Genauigkeit</a><a href="#i-misi">Misiurewicz-Punkte</a><a href="#i-mini">Mini-Mandelbrots</a><a href="#i-musik">Musik</a><a href="#i-grenzen">Grenzen</a>
   </nav>
+  </div>
+  <div class="sbody" id="sbody">
 
   <h3 id="i-menge">Die Mandelbrot-Menge</h3>
   <p>Jeder Bildpunkt steht für eine komplexe Zahl <span class="f">c = x + iy</span>. Für diesen Punkt beginnt man mit <span class="f">z = 0</span> und rechnet immer wieder <span class="f">z ← z² + c</span>.</p>
@@ -130,8 +135,9 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   <ul>
    <li>Mit jeder Stufe der Kette wächst die Periode, oft um den Faktor 4 bis 25, und mit ihr die Zahl der nötigen Iterationen. Das Budget liegt bei 20.000 Schritten pro Pixel und Bild. Ab Periode 5000 geht der Zoom deshalb eine Ebene zurück und wählt ein anderes Tal.</li>
    <li>Die Abweichungen in float32 reichen bis etwa Zoom 10<sup>30</sup>. Danach beginnt eine neue Reise.</li>
-   <li>Die fps-Zeile oben links zeigt, wie sehr dein Gerät gerade arbeitet. Die Stufe „Schnell“ rechnet nur ein Viertel der Pixel.</li>
+   <li>Die fps-Zeile oben links zeigt, wie sehr dein Gerät gerade arbeitet. Mit „Auto“ wird die Auflösung so geregelt, dass etwa 30 fps erreicht werden.</li>
   </ul>
+  </div>
  </div>
 </div>
 <div class="bar" id="bar">
@@ -396,7 +402,7 @@ function onResult(d, kind, id){
 
 $('target').innerHTML = TARGETS.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
 $('target').onchange = () => restart();
-function restart(){ S.depth = 0; S.rewind = false; S.back = null; S.backs = 0; S.stack = []; S.fails = 0; S.T = null; S.pal = +$('target').value; setPal(S.pal); useTarget(mPoint(+$('target').value), false); }
+function restart(){ S.dens = 0; S.it = 0; S.depth = 0; S.rewind = false; S.back = null; S.backs = 0; S.stack = []; S.fails = 0; S.T = null; S.pal = +$('target').value; setPal(S.pal); useTarget(mPoint(+$('target').value), false); }
 
 // ---------- Tippen ins Bild = neues Ziel ----------
 let ringEl = null;
@@ -591,7 +597,11 @@ function frame(now){
   if (T.kind === 'M') { iters = 300 + T.perDec * 1.6 * S.depth + 40 * S.depth; dens = .9 / Math.max(2.5, T.perDec); }
   else { iters = 300 + 4 * T.p + 40 * S.depth; dens = .9 / Math.max(6, T.p * .6); }
   if (S.rewind) iters = Math.min(iters, 300 + 120 * S.depth);
-  iters = Math.min(20000, Math.round(iters));
+  iters = Math.min(20000, iters);
+  // weich nachführen, damit ein Zielwechsel keinen Farb- oder Struktursprung macht
+  const g = 1 - Math.exp(-dt * 0.8);
+  S.dens = S.dens ? S.dens * Math.pow(dens / S.dens, g) : dens; dens = S.dens;
+  S.it = S.it && !S.rewind ? S.it * Math.pow(iters / S.it, g) : iters; iters = Math.round(S.it);
   gl.viewport(0, 0, cv.width, cv.height);
   gl.uniform2f(U.uRes, cv.width, cv.height);
   gl.uniform2f(U.uOff, S.off[0], S.off[1]);
