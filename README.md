@@ -39,10 +39,12 @@ Endloser Mandelbrot-Zoom, der auf Musik reagiert. Läuft komplett im Browser (We
 
 # IFS: Farn & Romanesko (`ifs/`)
 
-Punktwolken per **Chaos Game**: Jeder neue Punkt fliegt sichtbar vom vorigen Punkt zu seinem Bild unter der zufällig gewählten Regel.
+Punktwolken per **Chaos Game**: Jeder neue Punkt fliegt sichtbar vom vorigen Punkt x zu seinem Bild f_i(x) – wahlweise gerade oder auf der **Spiralbahn** f_i^τ(x) um den Fixpunkt der Regel (gespiegelte Regeln wie f₄ fliegen gerade).
+
+- **Aufbau: Staub** (Standard): leer beginnen, Punkte verblassen nach ~9 s; beim Hineinzoomen zeigt die nächste Kopie nur seit Beginn des Eintauchens geborene Punkte und wird von der Musik aufgefüllt. **Aufbau: voll**: die ganze Form bleibt stehen.
 
 - **Formen**: Barnsley-Farn (4 Regeln), Romanesko 2D und 3D (je 2 Regeln: Drehung um den goldenen Winkel 137,5° + Mini-Knospe). Spiralpaar 5/8, 8/13 oder 13/21 über s; Knospengröße t = q/(1+q), q = √(0,64·(1−s²)).
-- **Färbung**: Natur, Collage (zuletzt angewandte Regel), Spiralen k mod n (k = f_A-Schritte seit dem letzten f_B = Knospennummer). Bei „Auto“ wechselt n alle 16 Beats im Fibonacci-Paar; jeder Beat lässt die nächste Spirale aufleuchten.
+- **Färbung**: Natur, Collage (zuletzt angewandte Regel), Spiralen k mod n (k = f_A-Schritte seit dem letzten f_B = Knospennummer); beim Farn „Fiederpaare k mod n“ (k = Nummer des Fiederpaars von unten). Bei „Auto“ wechselt n alle 16 Beats im Fibonacci-Paar; jeder Beat lässt die nächste Spirale aufleuchten.
 - **Endloser Zoom ohne Präzisionsproblem**: Die Kamera fährt auf einer Spiralbahn (Potenz F^τ um den Fixpunkt) in eine Kopie F(A) hinein; ist sie bildfüllend, wird die Kamera zurückgesetzt und F auf einen Stapel gelegt. Gezeichnet werden drei Lagen derselben Punktwolke (vorige Ebene, aktuelle, nächste). Rein und raus beliebig weit. Ziele: Romanesko-Spiralmitte f_A^F (F = Fibonacci-Zahl, weil 13·137,5° nur −12,4° ergibt), Knospe k = f_A^k ∘ f_B; Farnspitze f₂⁵, Fiederblatt f₂^k ∘ f₃.
 - **Musik**: Lautstärke → Punkte pro Sekunde; Lautstärke gegenüber dem längeren Mittel → Zoomrichtung (rein/raus); Beat → Punkteschwall, Spiral-Highlight, Ziel eher Knospe/Fiederblatt; Klangfarbe → Farbton/Drehung; Lautstärke kippt in 3D die Knospen (Kippwinkel α).
 - **Bedienung**: Ziehen dreht (3D), Mausrad oder zwei Finger zoomen. Auto-Qualität regelt die Zahl der gezeichneten Punkte auf ~30 fps.
