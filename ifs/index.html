@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IFS-Zoom zur Musik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, technisch, das Bild spricht
+   IDEA: ein Gewächshaus-Messplatz – Punkte fallen ein und bilden Farn und Romanesko
+   PICTURE: die Punktwolke selbst, randlos
+   COLOUR and TYPE: tiefes Grün-Schwarz, Akzent Romanesko-Lindgrün; Inter Tight
+   LAYOUT: wie die Mandelbrot-Seite: Anzeige oben links, Bedienleiste unten, Info als Seitenpanel */
+:root{color-scheme:dark;--ink:#f2f2f2;--dim:#a9b0a9;--panel:rgba(8,14,10,.72);--acc:#b5e35a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#040805;color:var(--ink);font:15px/1.4 "Inter Tight",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.hud{position:fixed;top:12px;left:12px;padding:10px 12px;background:var(--panel);border-radius:10px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;transition:opacity .3s;max-width:calc(100% - 130px)}
+.hud b{font-size:24px;font-weight:700;display:block;line-height:1.1}
+.hud sup{font-size:.6em;margin-left:1px}
+.hud small{color:var(--dim);font-size:13px;display:block}
+.meter{display:flex;gap:3px;margin-top:8px;height:22px;align-items:flex-end}
+.meter i{flex:1;width:10px;background:var(--acc);border-radius:2px;height:4%;transition:height .06s}
+.bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(940px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s;max-height:55vh;overflow-y:auto}
+.hide .bar,.hide .hud,.reading .bar,.reading .tog{opacity:0;pointer-events:none}
+.tog{position:fixed;top:12px;right:12px;width:44px;padding:0!important;justify-content:center;background:var(--panel)!important;font-size:20px!important}
+.infob{right:64px}
+button,select,label.btn,a.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:hover,label.btn:hover,a.btn:hover{background:rgba(255,255,255,.18)}
+button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:#111;border-color:var(--acc)}
+select option{background:#121812}
+.rng{display:flex;flex-direction:column;font-size:13px;color:var(--dim);min-width:110px;flex:1}
+input[type=range]{width:100%;accent-color:var(--acc);height:24px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);padding:10px 14px;border-radius:10px;max-width:calc(100% - 140px);font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center}
+.msg.show{opacity:1}.reading .msg{opacity:0}
+.about{position:fixed;inset:0;z-index:5;display:flex;justify-content:flex-end;pointer-events:none}
+.about[hidden]{display:none}
+.sheet{pointer-events:auto;width:min(540px,100%);height:100%;display:flex;flex-direction:column;background:linear-gradient(90deg,rgba(4,8,5,.25),rgba(4,8,5,.62) 18%);line-height:1.6;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
+.shead{flex:none;padding:14px clamp(16px,4vw,32px) 4px;background:rgba(4,8,5,.8);border-bottom:1px solid rgba(255,255,255,.12);text-shadow:none}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.srow h2{margin:0;font-size:26px;line-height:1.1}.srow button{flex:none}
+.sbody{flex:1;overflow-y:auto;padding:4px clamp(18px,4vw,32px) 40px;overscroll-behavior:contain}
+.sheet h3{font-size:19px;margin:28px 0 6px;scroll-margin-top:8px}
+.sheet p,.sheet li{font-size:16px;color:#f0f2ee;max-width:62ch}
+.sheet ul{padding-left:20px}
+.f{font-family:ui-serif,Georgia,serif;font-style:italic;white-space:nowrap}
+.now{margin:0;background:rgba(181,227,90,.12);border-left:3px solid var(--acc);padding:8px 12px;border-radius:6px;font-size:14px;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 8px;margin:0 -4px}
+.chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(20,28,20,.85)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;text-shadow:none;background:rgba(4,8,5,.55)}
+th,td{padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.12);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,td:last-child,th:last-child{text-align:left}
+@media(max-width:600px){.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:19px}.rng{min-width:40%}.msg{top:auto;bottom:260px;max-width:calc(100% - 24px)}.reading .hud{opacity:0}.sheet{background:rgba(4,8,5,.5)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud">
+  <b>Zoom 10<sup id="dexp">0</sup></b>
+  <small id="info">–</small>
+  <small id="fps">– fps</small>
+  <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<button class="tog" id="tog" aria-label="Bedienung ein- oder ausblenden">◐</button>
+<button class="tog infob" id="infoBtn" aria-label="Hintergrundinfos">ⓘ</button>
+
+<div class="about" id="about" hidden>
+ <div class="sheet" role="dialog" aria-label="Hintergrund">
+  <div class="shead">
+   <div class="srow"><h2>Was du hier siehst</h2><button id="closeInfo">Schließen</button></div>
+   <p class="now">Gerade: Zoom 10<sup id="nexp">0</sup> · <span id="ntxt">–</span></p>
+   <nav class="chips">
+    <a href="#i-ifs">IFS</a><a href="#i-collage">Collage-Theorem</a><a href="#i-chaos">Chaos Game</a><a href="#i-farn">Farn</a><a href="#i-rom">Romanesko</a><a href="#i-fib">Spiralen</a><a href="#i-zoom">Endloser Zoom</a><a href="#i-musik">Musik</a><a href="#i-grenzen">Grenzen</a>
+   </nav>
+  </div>
+  <div class="sbody">
+  <h3 id="i-ifs">Iterierte Funktionensysteme</h3>
+  <p>Ein IFS ist eine kleine Liste von Abbildungen <span class="f">f<sub>i</sub>(x) = A<sub>i</sub>·x + b<sub>i</sub></span>, die alles verkleinern: Sie verschieben, drehen, stauchen und spiegeln. Zu jeder solchen Liste gibt es genau eine Form <span class="f">A</span>, die aus verkleinerten Kopien ihrer selbst besteht:</p>
+  <p><span class="f">A = f<sub>1</sub>(A) ∪ f<sub>2</sub>(A) ∪ … ∪ f<sub>n</sub>(A)</span></p>
+  <p>Dass es diese Form gibt und dass sie eindeutig ist, folgt aus dem Banachschen Fixpunktsatz. Man nennt sie den <b>Attraktor</b>, weil jede Startform bei wiederholter Anwendung der Abbildungen auf sie zuläuft.</p>
+
+  <h3 id="i-collage">Collage-Theorem: Regeln finden</h3>
+  <p>Michael Barnsleys Rezept für den umgekehrten Weg: Man überdeckt die Zielform <span class="f">L</span> mit verkleinerten, gedrehten oder verzerrten Kopien ihrer selbst. Weicht diese Collage höchstens um <span class="f">ε</span> von <span class="f">L</span> ab, so liegt der Attraktor höchstens <span class="f">ε / (1 − s)</span> von <span class="f">L</span> entfernt. Dabei ist <span class="f">s</span> die schwächste Verkleinerung unter den Abbildungen.</p>
+  <p>Die Zahlen einer Regel liest man ab, indem man drei markante Punkte der Form und ihre Gegenstücke in einer Kopie markiert. Das ergibt sechs Gleichungen für die sechs Unbekannten einer ebenen affinen Abbildung. Die Färbung „Collage“ zeigt diese Kopien direkt: Jeder Punkt bekommt die Farbe der Regel, die ihn zuletzt verschoben hat.</p>
+
+  <h3 id="i-chaos">Chaos Game: wie die Punkte einfallen</h3>
+  <p>Gezeichnet wird mit einem einfachen Zufallsverfahren. Man nimmt einen Punkt, wendet eine zufällig gewählte Regel an, nimmt das Ergebnis als neuen Punkt, und so weiter. Nach wenigen Schritten liegen alle Punkte auf dem Attraktor.</p>
+  <ul>
+   <li><b>Jeder einfliegende Punkt ist genau ein solcher Schritt.</b> Er startet am vorigen Punkt und fliegt zu seinem Bild unter der gewählten Regel.</li>
+   <li>Die Wahrscheinlichkeiten der Regeln ändern nur, wie dicht die Punkte liegen, nicht die Form. Faustregel: <span class="f">p<sub>i</sub> ∝ |det A<sub>i</sub>|</span>, also proportional zur Fläche der Kopie.</li>
+  </ul>
+
+  <h3 id="i-farn">Barnsley-Farn</h3>
+  <p><span class="f">x′ = a·x + b·y + e</span>, <span class="f">y′ = c·x + d·y + f</span></p>
+  <div class="tbl"><table>
+   <thead><tr><th>Regel</th><th>a</th><th>b</th><th>c</th><th>d</th><th>e</th><th>f</th><th>p</th><th>Bedeutung</th></tr></thead>
+   <tbody>
+    <tr><td>f₁</td><td>0</td><td>0</td><td>0</td><td>0,16</td><td>0</td><td>0</td><td>0,01</td><td>Stiel (Farn plattgedrückt)</td></tr>
+    <tr><td>f₂</td><td>0,85</td><td>0,04</td><td>−0,04</td><td>0,85</td><td>0</td><td>1,6</td><td>0,85</td><td>ganzer Farn ohne unterstes Paar</td></tr>
+    <tr><td>f₃</td><td>0,20</td><td>−0,26</td><td>0,23</td><td>0,22</td><td>0</td><td>1,6</td><td>0,07</td><td>unteres linkes Blatt</td></tr>
+    <tr><td>f₄</td><td>−0,15</td><td>0,28</td><td>0,26</td><td>0,24</td><td>0</td><td>0,44</td><td>0,07</td><td>unteres rechtes Blatt (gespiegelt)</td></tr>
+   </tbody>
+  </table></div>
+  <p>Probe: <span class="f">f₂</span> schiebt den Stielansatz (0, 0) nach (0, 1,6), und der Stiel ist 0,16 × Höhe ≈ 1,6 lang. Gezoomt wird hier zur Farnspitze (<span class="f">f₂</span> mehrfach) oder in ein linkes Fiederblatt (<span class="f">f₂<sup>k</sup> ∘ f₃</span>). Das rechte Blatt ist gespiegelt, und durch eine Spiegelung kann eine Kamera nicht stetig hindurchfahren.</p>
+
+  <h3 id="i-rom">Romanesko mit zwei Regeln</h3>
+  <ul>
+   <li><span class="f">f<sub>A</sub>(z) = s·e<sup>iφ</sup>·z</span>: um den goldenen Winkel φ = 137,508° drehen und leicht schrumpfen. Das ist der ganze Kopf ohne die unterste Knospe, das Gegenstück zu <span class="f">f₂</span> beim Farn.</li>
+   <li><span class="f">f<sub>B</sub>(z) = t·z + 1</span>: eine Mini-Kopie als äußerste Knospe.</li>
+   <li>Knospengröße mit etwa 64 % Bedeckung: <span class="f">q = √(0,64·(1 − s²))</span>, <span class="f">t = q / (1 + q)</span>. Wahrscheinlichkeit <span class="f">p<sub>A</sub> = s² / (s² + t²)</span>.</li>
+   <li>Die Zahl <span class="f">k</span> der <span class="f">f<sub>A</sub></span>-Schritte seit dem letzten <span class="f">f<sub>B</sub></span> ist die Knospennummer. Knospe <span class="f">k</span> liegt beim Winkel <span class="f">k·φ</span> mit Radius proportional zu <span class="f">s<sup>k</sup></span>.</li>
+   <li><b>3D</b>, weiterhin mit nur zwei Regeln: <span class="f">f<sub>A</sub></span> dreht um die Spitze (0, 0, 1,15) und schrumpft, <span class="f">f<sub>B</sub></span> setzt eine um α nach außen gekippte Mini-Kopie bei (1, 0, 0) an. Der Kegelmantel entsteht von selbst. α ≈ 30° wirkt spitz und glatt, α ≈ 70° abstehend und blumenkohlartig.</li>
+  </ul>
+
+  <h3 id="i-fib">Spiralen und Fibonacci</h3>
+  <p>Färbt man die Punkte nach <span class="f">k mod n</span>, treten <span class="f">n</span> Spiralen hervor, die Parastichien. Mehrere Scharen gibt es gleichzeitig. Welches Fibonacci-Paar das Auge sieht, hängt von <span class="f">s</span> ab, weil es die nächsten Nachbarn verbindet: Bei s ≈ 0,90–0,95 sind es 5 und 8, bei 0,95–0,97 sind es 8 und 13, ab 0,98 sind es 13 und 21. Der Grund: Fibonacci-Brüche wie 3/8, 5/13 und 8/21 sind die besten Näherungen von φ / 360°. Echte Romanesko zeigen meist 8 und 13.</p>
+  <p>Auch der Zoom nutzt das: <span class="f">f<sub>A</sub></span> dreht pro Schritt um 137,5°, aber 13 Schritte zusammen drehen nur um −12,4°. Deshalb taucht die Kamera in die Spiralmitte mit <span class="f">f<sub>A</sub><sup>F</sup></span> für eine Fibonacci-Zahl <span class="f">F</span> ein. Bei jedem Beat leuchtet die nächste Spirale auf, und in der Einstellung „Auto“ wechselt die Zahl der Spiralen alle 16 Beats zwischen den beiden Zahlen des Paars.</p>
+
+  <h3 id="i-zoom">Endloser Zoom ohne Genauigkeitsproblem</h3>
+  <p>Beim Mandelbrot muss man immer kleinere Zahlenunterschiede auflösen. Ein IFS hat dieses Problem nicht: Der Attraktor besteht aus Kopien seiner selbst. Fährt die Kamera in eine Kopie <span class="f">f<sub>i</sub>(A)</span> hinein, bis sie bildfüllend ist, sieht man exakt wieder den ganzen Attraktor. Dann wird die Kamera zurückgesetzt und merkt sich nur, dass sie sich in <span class="f">f<sub>i</sub>(A)</span> befindet.</p>
+  <p>Gezeichnet werden dabei drei Lagen derselben Punktwolke: die aktuelle Ebene, die nächste, eingeblendet über <span class="f">f<sub>i</sub></span>, und die vorige, ausgeblendet über <span class="f">f<sub>i</sub><sup>−1</sup></span> als Umgebung. Die Kamera fährt auf einer Spiralbahn um den Fixpunkt der Abbildung. Die Zahlen bleiben dabei immer in derselben Größenordnung, und es geht beliebig tief hinein und genauso wieder heraus.</p>
+
+  <h3 id="i-musik">Wie die Musik steuert</h3>
+  <ul>
+   <li><b>Lautstärke:</b> wie viele Punkte pro Sekunde einfallen</li>
+   <li><b>Lautstärke gegenüber ihrem längeren Mittel:</b> Zoomrichtung. Lauter als zuletzt heißt hinein, leiser heißt hinaus.</li>
+   <li><b>Beat:</b> ein Schwall neuer Punkte, die nächste Spirale leuchtet auf, und das nächste Zoomziel wird eher eine Knospe oder ein Fiederblatt</li>
+   <li><b>Klangfarbe:</b> Farbton und Drehung</li>
+   <li><b>Bass</b> (Romanesko 3D): kippt die Knospen weiter nach außen, sodass die Form im Takt atmet</li>
+  </ul>
+
+  <h3 id="i-grenzen">Grenzen</h3>
+  <ul>
+   <li>Ein echter Romanesko ist nur über etwa 4 bis 5 Ebenen selbstähnlich. Das Modell ist es unendlich oft.</li>
+   <li>Das Collage-Theorem garantiert die Ähnlichkeit nur so gut, wie die Collage selbst passt.</li>
+   <li>Die Punktwolke hat eine feste Größe von 200.000 bis 220.000 Punkten. Neue Punkte ersetzen die ältesten.</li>
+  </ul>
+  </div>
+ </div>
+</div>
+
+<div class="bar" id="bar">
+  <button id="demo">▶ Demo-Song</button>
+  <label class="btn">♪ Musik laden<input type="file" id="file" accept="audio/*"></label>
+  <button id="play" disabled>Pause</button>
+  <button id="mic">Mikrofon</button>
+  <select id="form" aria-label="Form">
+    <option value="rom3">Romanesko 3D</option>
+    <option value="rom2">Romanesko 2D</option>
+    <option value="fern">Barnsley-Farn</option>
+  </select>
+  <select id="color" aria-label="Färbung">
+    <option value="2">Spiralen (k mod n)</option>
+    <option value="0">Natur</option>
+    <option value="1">Collage (Regel)</option>
+  </select>
+  <select id="nsel" aria-label="Spiralzahl n">
+    <option value="auto">n: Auto</option>
+    <option value="5">n = 5</option><option value="8">n = 8</option><option value="13">n = 13</option><option value="21">n = 21</option>
+  </select>
+  <select id="pair" aria-label="Spiralpaar">
+    <option value="0.93">Paar 5/8 (s = 0,93)</option>
+    <option value="0.965" selected>Paar 8/13 (s = 0,965)</option>
+    <option value="0.985">Paar 13/21 (s = 0,985)</option>
+  </select>
+  <div class="rng" id="alphaBox"><span>Kippwinkel α <b id="aval">50°</b></span><input type="range" id="alpha" min="20" max="75" step="1" value="50"></div>
+  <div class="rng"><span>Tempo</span><input type="range" id="speed" min="0" max="2" step="0.05" value="1"></div>
+  <div class="rng"><span>Reaktion auf Musik</span><input type="range" id="sens" min="0" max="2" step="0.05" value="1"></div>
+  <button id="full">Vollbild</button>
+  <a class="btn" href="https://butzifutz.github.io/fractal-vis/">Mandelbrot →</a>
+</div>
+<div class="msg" id="msg"></div>
+<audio id="audio" loop></audio>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), msg = $('msg');
+const say = (t, ms = 3000) => { msg.textContent = t; msg.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => msg.classList.remove('show'), ms); };
+
+// ================= Mathe: affine Abbildungen {L: 3×3 zeilenweise, t: 3} =================
+const I3 = () => [1,0,0, 0,1,0, 0,0,1];
+const mm3 = (A, B) => { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[3*i+j] = A[3*i]*B[j] + A[3*i+1]*B[3+j] + A[3*i+2]*B[6+j]; return C; };
+const mv3 = (A, v) => [A[0]*v[0]+A[1]*v[1]+A[2]*v[2], A[3]*v[0]+A[4]*v[1]+A[5]*v[2], A[6]*v[0]+A[7]*v[1]+A[8]*v[2]];
+const det3 = A => A[0]*(A[4]*A[8]-A[5]*A[7]) - A[1]*(A[3]*A[8]-A[5]*A[6]) + A[2]*(A[3]*A[7]-A[4]*A[6]);
+function inv3(A){ const d = det3(A);
+  return [(A[4]*A[8]-A[5]*A[7])/d, (A[2]*A[7]-A[1]*A[8])/d, (A[1]*A[5]-A[2]*A[4])/d,
+          (A[5]*A[6]-A[3]*A[8])/d, (A[0]*A[8]-A[2]*A[6])/d, (A[2]*A[3]-A[0]*A[5])/d,
+          (A[3]*A[7]-A[4]*A[6])/d, (A[1]*A[6]-A[0]*A[7])/d, (A[0]*A[4]-A[1]*A[3])/d]; }
+const comp = (F, G) => ({ L: mm3(F.L, G.L), t: mv3(F.L, G.t).map((x, i) => x + F.t[i]) });   // F∘G
+const inv = F => { const Li = inv3(F.L); return { L: Li, t: mv3(Li, F.t).map(x => -x) }; };
+const ID = () => ({ L: I3(), t: [0,0,0] });
+function rot(ax, a){ const [x, y, z] = ax, c = Math.cos(a), s = Math.sin(a), C = 1 - c;
+  return [c + x*x*C, x*y*C - z*s, x*z*C + y*s,  y*x*C + z*s, c + y*y*C, y*z*C - x*s,  z*x*C - y*s, z*y*C + x*s, c + z*z*C]; }
+const scl = (A, k) => A.map(x => x * k);
+function fixedPoint(F, dim){
+  if (dim === 2) { const a = 1 - F.L[0], b = -F.L[1], c = -F.L[3], d = 1 - F.L[4], D = a*d - b*c;
+    return [(d*F.t[0] - b*F.t[1]) / D, (-c*F.t[0] + a*F.t[1]) / D, 0]; }
+  const M = I3().map((x, i) => x - F.L[i]); return mv3(inv3(M), F.t); }
+// Weg F^τ (τ = 0 … 1) um den Fixpunkt; Endpunkte exakt
+function power(F, tau, dim){
+  const x0 = fixedPoint(F, dim); let Lt;
+  if (dim === 2) {   // Polarzerlegung L = R(θ)·P, P^τ über Eigenwerte
+    const a = F.L[0], b = F.L[1], c = F.L[3], d = F.L[4];
+    const th = Math.atan2(c - b, a + d), co = Math.cos(th), si = Math.sin(th);
+    const p = co*a + si*c, q = ((co*b + si*d) + (-si*a + co*c)) / 2, r = -si*b + co*d;
+    const ps = 0.5 * Math.atan2(2*q, p - r), cp = Math.cos(ps), sp = Math.sin(ps);
+    const l1 = Math.max(1e-12, p*cp*cp + 2*q*sp*cp + r*sp*sp), l2 = Math.max(1e-12, p*sp*sp - 2*q*sp*cp + r*cp*cp);
+    const e1 = l1 ** tau, e2 = l2 ** tau;
+    const P00 = cp*cp*e1 + sp*sp*e2, P01 = cp*sp*(e1 - e2), P11 = sp*sp*e1 + cp*cp*e2;
+    const ct = Math.cos(th*tau), st = Math.sin(th*tau);
+    Lt = [ct*P00 - st*P01, ct*P01 - st*P11, 0,  st*P00 + ct*P01, st*P01 + ct*P11, 0,  0, 0, 1];
+  } else {           // Ähnlichkeit σ·R: Achse und Winkel
+    const sg = Math.cbrt(det3(F.L)), R = scl(F.L, 1 / sg);
+    const ang = Math.acos(Math.max(-1, Math.min(1, (R[0] + R[4] + R[8] - 1) / 2)));
+    let ax = [R[7] - R[5], R[2] - R[6], R[3] - R[1]]; const n = Math.hypot(...ax);
+    Lt = n < 1e-9 ? scl(I3(), sg ** tau) : scl(rot(ax.map(x => x / n), ang * tau), sg ** tau);
+  }
+  return { L: Lt, t: x0.map((x, i) => x - mv3(Lt, x0)[i]) };
+}
+const scaleOf = (F, dim) => dim === 2 ? Math.sqrt(Math.abs(F.L[0]*F.L[4] - F.L[1]*F.L[3])) : Math.cbrt(Math.abs(det3(F.L)));
+const toM4 = F => new Float32Array([F.L[0],F.L[3],F.L[6],0, F.L[1],F.L[4],F.L[7],0, F.L[2],F.L[5],F.L[8],0, F.t[0],F.t[1],F.t[2],1]);
+function mul4(a, b){ const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3]; return o; }
+function persp(fy, asp, n, f){ const t = 1 / Math.tan(fy / 2); return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0]); }
+function lookAt(e, c, u){ const z = [e[0]-c[0], e[1]-c[1], e[2]-c[2]], zl = Math.hypot(...z); z.forEach((v, i) => z[i] = v / zl);
+  const x = [u[1]*z[2]-u[2]*z[1], u[2]*z[0]-u[0]*z[2], u[0]*z[1]-u[1]*z[0]], xl = Math.hypot(...x); x.forEach((v, i) => x[i] = v / xl);
+  const y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
+  const d = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -d(x,e),-d(y,e),-d(z,e),1]); }
+
+// ================= Formen =================
+const PHI = 137.50776405 * Math.PI / 180;
+function romParams(){ const s = +$('pair').value, q = Math.sqrt(0.64 * (1 - s*s)), t = q / (1 + q); return { s, t, pA: s*s / (s*s + t*t) }; }
+const FORMS = {
+  fern: { dim: 2, name: 'Barnsley-Farn', main: 1, hRange: [0, 10],
+    maps(){ const m = (a,b,c,d,e,f) => ({ L: [a,b,0, c,d,0, 0,0,1], t: [e,f,0] });
+      return [m(0,0,0,.16,0,0), m(.85,.04,-.04,.85,0,1.6), m(.2,-.26,.23,.22,0,1.6), m(-.15,.28,.26,.24,0,.44)]; },
+    probs: () => [.01, .85, .07, .07],
+    pick(beat, cent){ if (beat) { const k = S.beats % 5; return { word: [...Array(k).fill(1), 2], name: 'Fiederblatt ' + (k + 1) + ' links' }; }
+      return { word: [1,1,1,1,1], name: 'Farnspitze (f₂⁵)' }; } },
+  rom2: { dim: 2, name: 'Romanesko 2D', main: 0, hRange: [0, 1.3],
+    maps(){ const { s, t } = romParams(), c = Math.cos(PHI), si = Math.sin(PHI);
+      return [{ L: [s*c,-s*si,0, s*si,s*c,0, 0,0,1], t: [0,0,0] }, { L: [t,0,0, 0,t,0, 0,0,1], t: [1,0,0] }]; },
+    probs(){ const p = romParams().pA; return [p, 1 - p]; },
+    pick: romPick },
+  rom3: { dim: 3, name: 'Romanesko 3D', main: 0, hRange: [0, 1.15],
+    maps(){ const { s, t } = romParams(), apex = [0,0,1.15];
+      const LA = scl(rot([0,0,1], PHI), s), LB = scl(rot([0,1,0], S.alpha * Math.PI / 180), t);
+      return [{ L: LA, t: apex.map((x, i) => x - mv3(LA, apex)[i]) }, { L: LB, t: [1,0,0] }]; },
+    probs(){ const p = romParams().pA; return [p, 1 - p]; },
+    pick: romPick },
+};
+function romPick(beat){
+  const F = { '0.93': 8, '0.965': 13, '0.985': 21 }[$('pair').value];
+  if (beat) { const k = S.beats % 4; return { word: [...Array(k).fill(0), 1], name: 'Knospe ' + k + ' (f_A' + (k ? sup(k) : '⁰') + '∘f_B)' }; }
+  return { word: Array(F).fill(0), name: 'Spiralmitte (f_A' + sup(F) + ')' };
+}
+const sup = n => String(n).split('').map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
+
+// ================= Zustand =================
+const A = { level: 0, slow: 0, bass: 0, bassAvg: 0, cent: .3, beat: 0, lastBeat: 0, bands: new Array(8).fill(0) };
+const S = { form: 'rom3', F: null, maps: [], probs: [], cum: [], stack: [], target: null, tau: 0, v: 0, manual: 0,
+  beats: 0, recentBeat: -1e9, hue: 0, flash: 0, hi: 0, hiAmt: 0, n: 13, alpha: 50, yaw: .6, pitch: .35, drag: null,
+  x: [0,0,0], k: 0, center: [0,0,0], radius: 1, box: null };
+
+// ================= Punkte (Ringpuffer) =================
+const N = 220000, STRIDE = 9;
+const data = new Float32Array(N * STRIDE);
+let head = 0, count = 0, dirtyFrom = -1, dirtyN = 0;
+const t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
+function rebuildMaps(){
+  S.maps = S.F.maps(); S.probs = S.F.probs();
+  let c = 0; S.cum = S.probs.map(p => c += p);
+}
+function step(){   // ein Chaos-Game-Schritt; liefert Regelindex
+  const r = Math.random() * S.cum[S.cum.length - 1]; let i = 0; while (r > S.cum[i]) i++;
+  const f = S.maps[i], x = S.x;
+  const nx = [f.L[0]*x[0] + f.L[1]*x[1] + f.L[2]*x[2] + f.t[0], f.L[3]*x[0] + f.L[4]*x[1] + f.L[5]*x[2] + f.t[1], f.L[6]*x[0] + f.L[7]*x[1] + f.L[8]*x[2] + f.t[2]];
+  S.k = i === S.F.main ? S.k + 1 : 0;
+  S.x = nx; return i;
+}
+function emit(n, t, spread, fromSlot){
+  if (fromSlot && count < N) head = 0;
+  for (let j = 0; j < n; j++) {
+    const px = S.x[0], py = S.x[1], pz = S.x[2], rule = step(), o = head * STRIDE;
+    if (fromSlot) { data[o+3] = data[o]; data[o+4] = data[o+1]; data[o+5] = data[o+2]; }   // Morph: vom alten Punkt dieses Platzes
+    else { data[o+3] = px; data[o+4] = py; data[o+5] = pz; }
+    data[o] = S.x[0]; data[o+1] = S.x[1]; data[o+2] = S.x[2];
+    data[o+6] = rule; data[o+7] = Math.min(S.k, 1e6); data[o+8] = t + spread * Math.random();
+    head = (head + 1) % N; if (count < N) count++;
+  }
+  markDirty(n);
+}
+function markDirty(n){ if (dirtyFrom < 0) { dirtyFrom = (head - n + N) % N; dirtyN = n; } else dirtyN = Math.min(N, dirtyN + n); }
+
+// ================= WebGL =================
+const gl = cv.getContext('webgl2', { antialias: false });
+if (!gl) { document.body.innerHTML = '<p style="padding:24px">Dieses Gerät unterstützt kein WebGL2.</p>'; throw 0; }
+const VS = `#version 300 es
+precision highp float; precision highp int;
+in vec3 aPos; in vec3 aPrev; in vec2 aInfo; in float aBirth;
+uniform mat4 uM; uniform float uTime, uFly, uSize, uPersp, uPassA, uN, uHi, uHiAmt, uHue, uMode, uForm, uFlash, uRules;
+uniform vec2 uH;
+out vec4 vCol;
+vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h*6.0 + vec3(0.0,4.0,2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
+void main(){
+  uint x = uint(gl_VertexID); x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+  float rnd = float(x & 0xffffffu) / 16777215.0;
+  float age = uTime - aBirth;
+  if (age < 0.0 || rnd > uPassA) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+  float f = clamp(age / uFly, 0.0, 1.0), e = 1.0 - pow(1.0 - f, 3.0), glow = 1.0 - f;
+  vec4 cp = uM * vec4(mix(aPrev, aPos, e), 1.0);
+  gl_Position = cp;
+  float sz = uPersp > 0.5 ? uSize / max(cp.w, 1e-3) : uSize;
+  gl_PointSize = clamp(sz * (1.0 + 1.5 * glow), 1.0, 10.0);
+  float k = aInfo.y, h;
+  if (uForm < 0.5) h = aPos.y; else if (uForm < 1.5) h = length(aPos.xy); else h = aPos.z;
+  h = clamp((h - uH.x) / (uH.y - uH.x), 0.0, 1.0);
+  vec3 c;
+  if (uMode < 0.5) {
+    c = uForm < 0.5 ? mix(vec3(0.05, 0.28, 0.07), vec3(0.55, 0.9, 0.35), h)
+                    : mix(vec3(0.28, 0.48, 0.1), vec3(0.78, 0.95, 0.42), uForm < 1.5 ? 1.0 - h * 0.8 : h);
+    c *= 0.88 + 0.12 * mod(k, 2.0);
+    c = mix(c, hsv(fract(0.27 + uHue), 0.6, length(c)), 0.15);
+  } else if (uMode < 1.5) {
+    c = hsv(fract(aInfo.x / uRules + uHue), 0.7, 1.0);
+  } else {
+    float m = mod(k, uN);
+    c = hsv(fract(m / uN + uHue), 0.72, 0.95);
+    if (abs(m - uHi) < 0.5) c = mix(c, vec3(1.0), uHiAmt);
+  }
+  c = mix(c, vec3(1.0, 0.97, 0.85), glow * 0.75) * (1.0 + uFlash * 0.3);
+  vCol = vec4(c, 1.0);
+}`;
+const FS = `#version 300 es
+precision mediump float;
+in vec4 vCol; uniform float uAdd, uAlpha; out vec4 o;
+void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard;
+  if (uAdd > 0.5) o = vec4(vCol.rgb * uAlpha * (1.0 - r * 3.0), 1.0);
+  else o = vec4(vCol.rgb * (1.05 - r * 1.4), 1.0); }`;
+function sh(t, s){ const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x); return x; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw gl.getProgramInfoLog(prog);
+gl.useProgram(prog);
+const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+for (const [name, size, off] of [['aPos',3,0],['aPrev',3,12],['aInfo',2,24],['aBirth',1,32]]) {
+  const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, STRIDE * 4, off); }
+const U = {}; for (const n of ['uM','uTime','uFly','uSize','uPersp','uPassA','uN','uHi','uHiAmt','uHue','uMode','uForm','uFlash','uRules','uH','uAdd','uAlpha']) U[n] = gl.getUniformLocation(prog, n);
+function upload(){
+  if (dirtyFrom < 0) return;
+  const a = dirtyFrom, n = dirtyN, first = Math.min(n, N - a);
+  gl.bufferSubData(gl.ARRAY_BUFFER, a * STRIDE * 4, data, a * STRIDE, first * STRIDE);
+  if (n > first) gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, (n - first) * STRIDE);
+  dirtyFrom = -1; dirtyN = 0;
+}
+
+// ================= Form wechseln =================
+function setForm(key, morph){
+  S.form = key; S.F = FORMS[key]; rebuildMaps();
+  S.stack = []; S.tau = 0; S.target = null;
+  S.x = [0.1, 0.1, 0]; for (let i = 0; i < 30; i++) step();
+  // Ausdehnung bestimmen
+  let mn = [1e9,1e9,1e9], mx = [-1e9,-1e9,-1e9]; const save = S.x.slice();
+  for (let i = 0; i < 20000; i++) { step(); for (let j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], S.x[j]); mx[j] = Math.max(mx[j], S.x[j]); } }
+  S.x = save; S.center = mn.map((v, j) => (v + mx[j]) / 2); S.radius = Math.max(1e-3, Math.hypot(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]) / 2); S.box = [mn, mx];
+  const t = now();
+  if (morph && count) { emit(count, t, .9, true); }
+  else { count = 0; head = 0; emit(70000, t - 10, 0, false); }
+  $('alphaBox').style.display = key === 'rom3' ? '' : 'none';
+  $('pair').style.display = key === 'fern' ? 'none' : '';
+  chooseTarget();
+}
+function chooseTarget(){
+  const beat = performance.now() - S.recentBeat < 700;
+  S.target = S.F.pick(beat, A.cent);
+}
+const wordMap = w => w.reduce((F, i) => comp(F, S.maps[i]), ID());
+
+// ================= Audio (wie Mandelbrot-Seite) =================
+let ac = null, an = null, srcEl = null, freq = null, wave = null;
+const audio = $('audio');
+function ensureAC(){
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = .55;
+    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); }
+  if (ac.state === 'suspended') ac.resume();
+}
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  ensureAC(); if (Demo.on) $('demo').click();
+  if (!srcEl) { srcEl = ac.createMediaElementSource(audio); srcEl.connect(an); srcEl.connect(ac.destination); }
+  audio.src = URL.createObjectURL(f);
+  audio.play().then(() => { $('play').disabled = false; $('play').textContent = 'Pause'; say('Spielt: ' + f.name); })
+    .catch(() => { $('play').disabled = false; $('play').textContent = 'Abspielen'; });
+};
+$('play').onclick = () => { ensureAC(); if (audio.paused) { audio.play(); $('play').textContent = 'Pause'; } else { audio.pause(); $('play').textContent = 'Abspielen'; } };
+let micStream = null;
+$('mic').onclick = async () => {
+  ensureAC();
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; $('mic').classList.remove('on'); return; }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    ac.createMediaStreamSource(micStream).connect(an);
+    $('mic').classList.add('on'); say('Mikrofon an – Musik daneben laufen lassen');
+  } catch (err) { say('Mikrofon ist hier gesperrt. Lade eine Audiodatei oder nutze den Demo-Song.', 6000); }
+};
+const Demo = (() => {
+  let on = false, timer = null, master = null, step = 0, next = 0, noise = null;
+  const BPM = 124, S16 = 60 / BPM / 4, BARS = 88;
+  const CH = [[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+  const BASS = [33,29,36,31], ARP = [0,1,2,1,0,2,1,2];
+  const mtof = m => 440 * 2 ** ((m - 69) / 12);
+  function parts(bar){
+    const b = bar % BARS;
+    if (b < 8)  return {pad:1, hat:1};
+    if (b < 16) return {pad:1, hat:1, kick:1};
+    if (b < 32) return {pad:1, hat:1, kick:1, bass:1, clap:1};
+    if (b < 40) return {pad:1, rise:1};
+    if (b < 56) return {pad:1, hat:1, kick:1, bass:1, clap:1, arp:1};
+    if (b < 64) return {pad:1, rise:1, arp: b >= 60 ? 1 : 0};
+    if (b < 80) return {pad:1, hat:1, kick:1, bass:1, clap:1, arp:1};
+    return {pad:1, hat: b < 84 ? 1 : 0};
+  }
+  function env(g, t, a, peak, d){ g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function kick(t){ const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+    env(g, t, .003, 1, .38); o.connect(g).connect(master); o.start(t); o.stop(t + .45); }
+  function nz(t, type, f, peak, d){ const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; fl.type = type; fl.frequency.value = f; env(g, t, .002, peak, d);
+    s.connect(fl).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + d + .05); }
+  function tone(t, type, f, peak, a, d, cut){ const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = cut; fl.Q.value = 4;
+    env(g, t, a, peak, d); o.connect(fl).connect(g).connect(master); o.start(t); o.stop(t + a + d + .05); }
+  function schedule(){
+    while (next < ac.currentTime + .15) {
+      const bar = Math.floor(step / 16), s = step % 16, P = parts(bar), ch = CH[bar % 4], t = next;
+      if (P.kick && s % 4 === 0) kick(t);
+      if (P.hat && s % 2 === 0) nz(t, 'highpass', 8000, s % 4 === 2 ? .22 : .08, .05);
+      if (P.clap && (s === 4 || s === 12)) nz(t, 'bandpass', 1500, .5, .16);
+      if (P.bass && s % 4 === 2) tone(t, 'sawtooth', mtof(BASS[bar % 4]), .45, .005, .22, 700);
+      if (P.pad && s === 0) for (const m of ch) for (const det of [-6, 6]) {
+        const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain();
+        o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; fl.type = 'lowpass'; fl.frequency.value = 1100;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.035, t + .6); g.gain.exponentialRampToValueAtTime(0.0001, t + 16*S16 + .4);
+        o.connect(fl).connect(g).connect(master); o.start(t); o.stop(t + 16*S16 + .5); }
+      if (P.arp) tone(t, 'square', mtof(ch[ARP[s % 8]] + 12), .07, .004, .12, 2600);
+      if (P.rise && s === 0 && bar % 8 === 4) {
+        const s2 = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), L = 64*S16;
+        s2.buffer = noise; s2.loop = true; fl.type = 'bandpass'; fl.frequency.setValueAtTime(400, t); fl.frequency.exponentialRampToValueAtTime(9000, t + L);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + L); g.gain.exponentialRampToValueAtTime(0.0001, t + L + .05);
+        s2.connect(fl).connect(g).connect(master); s2.start(t); s2.stop(t + L + .1); }
+      step++; next += S16;
+    }
+  }
+  return {
+    get on(){ return on; },
+    start(){ ensureAC();
+      if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1; }
+      master = ac.createGain(); master.gain.value = .6; master.connect(an); master.connect(ac.destination);
+      step = 0; next = ac.currentTime + .1; on = true; schedule(); timer = setInterval(schedule, 25); },
+    stop(){ on = false; clearInterval(timer); if (master) { const m = master; m.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => m.disconnect(), 400); } }
+  };
+})();
+$('demo').onclick = () => {
+  if (Demo.on) { Demo.stop(); $('demo').classList.remove('on'); $('demo').textContent = '▶ Demo-Song'; return; }
+  if (!audio.paused) { audio.pause(); $('play').textContent = 'Abspielen'; }
+  Demo.start(); $('demo').classList.add('on'); $('demo').textContent = '■ Demo-Song';
+  say('Demo-Song: live erzeugt, 124 BPM, ca. 3 Minuten');
+};
+function analyse(dt){
+  if (!an) return;
+  an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
+  let s = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; s += v*v; }
+  const rms = Math.sqrt(s / wave.length), hz = ac.sampleRate / an.fftSize;
+  let b = 0, bn = 0, num = 0, den = 0;
+  for (let i = 1; i < freq.length; i++) { const f = i*hz, v = freq[i]/255;
+    if (f > 30 && f < 160) { b += v; bn++; }
+    if (f < 8000) { num += f*v; den += v; } }
+  b /= bn || 1;
+  A.level += (Math.min(1, rms*3) - A.level) * Math.min(1, dt*8);
+  A.slow += (A.level - A.slow) * Math.min(1, dt*0.25);
+  A.bassAvg += (b - A.bassAvg) * Math.min(1, dt*1.5);
+  A.bass = b;
+  A.cent += ((den ? num/den/4000 : .3) - A.cent) * Math.min(1, dt*3);
+  const t = performance.now();
+  if (b > A.bassAvg * 1.25 && b > .35 && t - A.lastBeat > 280) { A.lastBeat = t; A.beat = 1; }
+  for (let k = 0; k < 8; k++) { const lo = Math.floor(2 ** (k + 1.5)), hi = Math.floor(2 ** (k + 2.5)); let m = 0;
+    for (let i = lo; i < hi && i < freq.length; i++) m = Math.max(m, freq[i]); A.bands[k] = m/255; }
+}
+const bars = [...$('meter').children];
+
+// ================= Bedienung =================
+$('form').onchange = e => { setForm(e.target.value, true); say(S.F.name); };
+$('pair').onchange = () => { rebuildMaps(); emit(count, now(), .9, true); chooseTarget(); };
+$('alpha').oninput = e => { $('aval').textContent = e.target.value + '°'; };
+$('tog').onclick = () => document.body.classList.toggle('hide');
+const about = $('about');
+const showInfo = on => { about.hidden = !on; document.body.classList.toggle('reading', on); };
+$('infoBtn').onclick = () => { showInfo(about.hidden); if (!about.hidden) $('closeInfo').focus(); };
+$('closeInfo').onclick = () => { showInfo(false); $('infoBtn').focus(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') showInfo(false); });
+for (const a of about.querySelectorAll('.chips a')) a.onclick = e => { e.preventDefault(); about.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth'}); };
+$('full').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(() => say('Vollbild ist hier nicht erlaubt')); };
+// Ziehen = drehen (3D), Mausrad / zwei Finger = zoomen
+const ptrs = new Map();
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+cv.addEventListener('pointerup', e => ptrs.delete(e.pointerId));
+cv.addEventListener('pointercancel', e => ptrs.delete(e.pointerId));
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const [px, py] = ptrs.get(e.pointerId);
+  if (ptrs.size === 1) { S.yaw -= (e.clientX - px) * 0.006; S.pitch = Math.max(-1.2, Math.min(1.4, S.pitch + (e.clientY - py) * 0.005)); S.dragT = performance.now(); }
+  else if (ptrs.size === 2) { const [o] = [...ptrs.entries()].filter(([id]) => id !== e.pointerId);
+    const d0 = Math.hypot(px - o[1][0], py - o[1][1]), d1 = Math.hypot(e.clientX - o[1][0], e.clientY - o[1][1]);
+    if (d0 > 0) S.manual += Math.log(d1 / d0) * 2; }
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+});
+cv.addEventListener('wheel', e => { e.preventDefault(); S.manual -= e.deltaY * 0.0025; }, { passive: false });
+
+let q = 1, auto = true, frac = 1;   // Auto regelt den Anteil gezeichneter Punkte, nicht die Auflösung
+function resize(){ const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.max(64, Math.round(cv.clientWidth * dpr * q)); cv.height = Math.max(64, Math.round(cv.clientHeight * dpr * q)); }
+new ResizeObserver(resize).observe(cv);
+
+// die m neuesten Punkte zeichnen (sie enden bei head) – jede zusammenhängende Teilmenge ist eine Zufallsstichprobe
+function drawNewest(m){
+  if (m <= head) gl.drawArrays(gl.POINTS, head - m, m);
+  else { gl.drawArrays(gl.POINTS, 0, head); gl.drawArrays(gl.POINTS, N - (m - head), m - head); }
+}
+// ================= Schleife =================
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0;
+function frame(nowMs){
+  const dt = Math.min(.1, (nowMs - last) / 1000); last = nowMs;
+  const t = now(); analyse(dt);
+  const sens = +$('sens').value, spd = +$('speed').value, F = S.F, dim = F.dim;
+  const playing = an && (micStream || !audio.paused || Demo.on);
+  // Beat
+  if (A.beat) { A.beat = 0; S.beats++; S.recentBeat = performance.now(); S.flash = 1; S.hiAmt = 1; S.hi = (S.hi + 1) % S.n;
+    emit(Math.round(2500 * sens + 500), t, .25, false); }
+  S.flash *= Math.exp(-dt * 6); S.hiAmt *= Math.exp(-dt * 2.5);
+  // Spiralzahl
+  const nsel = $('nsel').value;
+  if (nsel === 'auto') { const pair = F === FORMS.fern ? [3, 5] : ({ '0.93': [5, 8], '0.965': [8, 13], '0.985': [13, 21] })[$('pair').value]; S.n = pair[Math.floor(S.beats / 16) % 2]; }
+  else S.n = +nsel;
+  // Form atmet (3D): Bass kippt die Knospen
+  if (S.form === 'rom3') { const a0 = +$('alpha').value, tgt = a0 + (playing ? 18 * Math.min(1, A.level * 1.6) * sens : 0);
+    S.alpha += (tgt - S.alpha) * Math.min(1, dt * 3); rebuildMaps(); }
+  // Punkte einfallen lassen
+  const rate = playing ? spd * (2500 + 45000 * A.level * sens) : 2500 * Math.max(.2, spd);
+  S.emitAcc = (S.emitAcc || 0) + rate * dt; const ne = Math.min(30000, Math.floor(S.emitAcc)); S.emitAcc -= ne;
+  if (ne) emit(ne, t, 0.02, false);
+  // Zoom: e-Faktoren pro Sekunde, Richtung aus Lautstärke gegenüber dem längeren Mittel
+  let v = playing ? spd * (0.15 + 3.0 * (A.level - A.slow) * sens) : 0.18 * spd;
+  v += S.manual; S.manual *= Math.exp(-dt * 3);
+  const T = wordMap(S.target.word), lnT = -Math.log(scaleOf(T, dim));
+  S.tau += v * dt / lnT;
+  if (S.tau >= 1) {           // Ebene tiefer: Kamera auf die Kopie umsetzen
+    S.stack.push(S.target); S.tau -= 1; chooseTarget(); say('→ ' + S.target.name, 1800);
+  } else if (S.tau < 0) {
+    if (S.stack.length) { S.target = S.stack.pop(); S.tau += 1; }
+    else S.tau = 0;
+  }
+  const Tn = wordMap(S.target.word), W = inv(power(Tn, S.tau, dim));
+  const P = S.stack.length ? wordMap(S.stack[S.stack.length - 1].word) : null;
+  // Ansicht
+  const asp = cv.width / cv.height; let V, persp3 = dim === 3;
+  S.hue += dt * (playing ? (A.cent - .3) * .25 * sens : .01);
+  if (persp3) {
+    if (!ptrs.size) S.yaw += dt * (0.12 + (playing ? 0.25 * A.level : 0));
+    const c = S.center, D = S.radius * 2.25 * Math.max(1, 0.95 / asp);
+    const eye = [c[0] + D * Math.cos(S.pitch) * Math.cos(S.yaw), c[1] + D * Math.cos(S.pitch) * Math.sin(S.yaw), c[2] + D * Math.sin(S.pitch)];
+    V = mul4(persp(0.8, asp, D * 0.02, D * 4), lookAt(eye, c, [0, 0, 1]));
+    gl.uniform1f(U.uSize, cv.height * S.radius * 0.0026 / Math.tan(0.4));
+  } else {
+    const [mn, mx] = S.box, c = S.center, ext = Math.max((mx[0] - mn[0]) / 2 / asp, (mx[1] - mn[1]) / 2) * 1.12;
+    const k = 1 / ext, rho = S.form === 'rom2' ? S.hue * 4 : 0, co = Math.cos(rho) * k, si = Math.sin(rho) * k;
+    V = new Float32Array([co / asp, si, 0, 0, -si / asp, co, 0, 0, 0, 0, 1, 0,
+      (-co * c[0] + si * c[1]) / asp, -si * c[0] - co * c[1], 0, 1]);
+    gl.uniform1f(U.uSize, Math.max(1, 1.3 * Math.min(window.devicePixelRatio || 1, 2) * q));
+  }
+  // Zeichnen: vorige Ebene (Umgebung), aktuelle, nächste
+  upload();
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(.016, .03, .02, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (persp3) { gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); } else { gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
+  gl.uniform1f(U.uTime, t); gl.uniform1f(U.uFly, .55); gl.uniform1f(U.uPersp, persp3 ? 1 : 0);
+  gl.uniform1f(U.uN, S.n); gl.uniform1f(U.uHi, S.hi % S.n); gl.uniform1f(U.uHiAmt, S.hiAmt * .8); gl.uniform1f(U.uHue, S.hue);
+  gl.uniform1f(U.uMode, +$('color').value); gl.uniform1f(U.uForm, { fern: 0, rom2: 1, rom3: 2 }[S.form]);
+  gl.uniform1f(U.uFlash, S.flash); gl.uniform1f(U.uRules, S.maps.length); gl.uniform2f(U.uH, F.hRange[0], F.hRange[1]);
+  gl.uniform1f(U.uAdd, persp3 ? 0 : 1); gl.uniform1f(U.uAlpha, S.form === 'fern' ? .5 : .22);
+  const sm = x => x * x * (3 - 2 * x), ramp = Math.max(0, Math.min(1, (S.tau - .15) / .85));
+  const base = mul4(V, toM4(W));
+  const passes = [[base, 1]];
+  passes.push([mul4(base, toM4(Tn)), sm(ramp)]);
+  if (P) passes.push([mul4(base, toM4(inv(P))), 1 - sm(ramp)]);
+  for (const [M, a] of passes) { if (a < .002) continue; gl.uniformMatrix4fv(U.uM, false, M); gl.uniform1f(U.uPassA, a); drawNewest(Math.round(count * frac)); }
+  // Anzeige
+  const z = S.stack.reduce((s, w) => s - Math.log10(scaleOf(wordMap(w.word), dim)), 0) + S.tau * lnT / Math.LN10;
+  $('dexp').textContent = z.toFixed(1).replace('.', ',');
+  $('info').textContent = F.name + ' · Ebene ' + S.stack.length + ' · → ' + S.target.name;
+  fpsAcc += dt; fpsN++;
+  if (nowMs - fpsT > 500) {
+    const fps = fpsN / fpsAcc;
+    if (auto && fpsT) frac = Math.min(1, Math.max(.15, fps < 26 ? frac * Math.max(.6, fps / 30) : fps > 45 ? frac * 1.08 : frac));
+    $('fps').textContent = Math.round(fps) + ' fps · ' + Math.round(count * frac).toLocaleString('de-DE') + ' von ' + count.toLocaleString('de-DE') + ' Punkten';
+    fpsAcc = 0; fpsN = 0; fpsT = nowMs;
+    if (!about.hidden) { $('nexp').textContent = z.toFixed(1).replace('.', ','); $('ntxt').textContent = F.name + ' · Ebene ' + S.stack.length + ' · Ziel: ' + S.target.name + ' · Spiralen n = ' + S.n; }
+  }
+  bars.forEach((el, i) => el.style.height = Math.max(4, A.bands[i] * 100) + '%');
+  requestAnimationFrame(frame);
+}
+setForm('rom3', false);
+requestAnimationFrame(frame);
+window.__ifs = { S, A, FORMS, setForm };
+}
+</script>
+</body>
+</html>
