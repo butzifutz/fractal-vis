@@ -40,7 +40,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 8px;margin:0 -4px}
 .chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(20,20,26,.8);text-shadow:none}
 .chips a:focus-visible{outline:2px solid var(--acc)}
-.close{float:right}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.srow h2{margin:0}.srow button{flex:none}
+.reading .msg{opacity:0}
 button,select,label.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 button:hover,label.btn:hover{background:rgba(255,255,255,.18)}
 button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -72,8 +73,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <div class="about" id="about" hidden>
  <div class="sheet" role="dialog" aria-label="Hintergrund">
   <div class="shead">
-  <button class="close" id="closeInfo">Schließen</button>
-  <h2>Was du hier siehst</h2>
+  <div class="srow"><h2>Was du hier siehst</h2><button id="closeInfo">Schließen</button></div>
   <p class="now">Gerade: Zoom 10<sup id="nexp">0</sup> · <span id="ntxt">–</span></p>
   <nav class="chips">
    <a href="#i-menge">Die Menge</a><a href="#i-farben">Farben</a><a href="#i-genau">Genauigkeit</a><a href="#i-misi">Misiurewicz-Punkte</a><a href="#i-mini">Mini-Mandelbrots</a><a href="#i-per">Perioden</a><a href="#i-musik">Musik</a><a href="#i-grenzen">Grenzen</a>
