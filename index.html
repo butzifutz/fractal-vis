@@ -18,12 +18,27 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.4 "I
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;cursor:crosshair}
 .hud{position:fixed;top:12px;left:12px;padding:10px 12px;background:var(--panel);border-radius:10px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;transition:opacity .3s;max-width:calc(100% - 80px)}
 .hud b{font-size:26px;font-weight:700;display:block;line-height:1.1}
+.hud sup{font-size:.6em;margin-left:1px}
 .hud small{color:var(--dim);font-size:13px;display:block}
 .meter{display:flex;gap:3px;margin-top:8px;height:22px;align-items:flex-end}
 .meter i{flex:1;width:10px;background:var(--acc);border-radius:2px;height:4%;transition:height .06s}
 .bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s}
 .hide .bar,.hide .hud{opacity:0;pointer-events:none}
-.tog{position:fixed;top:12px;right:12px;width:44px;padding:0!important;justify-content:center;background:var(--panel)!important}
+.tog{position:fixed;top:12px;right:12px;width:44px;font-size:20px!important;padding:0!important;justify-content:center;background:var(--panel)!important}
+.infob{right:64px}
+.about{position:fixed;inset:0;z-index:5;display:flex;justify-content:flex-end;background:rgba(0,0,0,.35)}
+.about[hidden]{display:none}
+.sheet{width:min(560px,100%);height:100%;overflow-y:auto;background:rgba(14,14,19,.94);backdrop-filter:blur(10px);padding:20px clamp(18px,4vw,32px) 40px;line-height:1.6}
+.sheet h2{font-size:28px;line-height:1.1;margin:8px 0 6px}
+.sheet h3{font-size:19px;margin:28px 0 6px;scroll-margin-top:70px}
+.sheet p,.sheet li{font-size:16px;color:#dcdce2;max-width:62ch}
+.sheet ul{padding-left:20px}
+.sheet .f{font-family:ui-serif,Georgia,serif;font-style:italic;white-space:nowrap}
+.sheet .now{background:rgba(255,179,71,.12);border-left:3px solid var(--acc);padding:8px 12px;border-radius:6px;font-size:14px;color:#f2f2f2;font-variant-numeric:tabular-nums}
+.chips{position:sticky;top:-20px;display:flex;gap:6px;overflow-x:auto;padding:10px 0;background:rgba(14,14,19,.96);margin:0 -4px}
+.chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.1)}
+.chips a:focus-visible{outline:2px solid var(--acc)}
+.close{float:right}
 button,select,label.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 button:hover,label.btn:hover{background:rgba(255,255,255,.18)}
 button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -45,12 +60,80 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <body>
 <canvas id="cv"></canvas>
 <div class="hud" id="hud">
-  <b id="depth">Zoom 10^0</b>
+  <b>Zoom 10<sup id="dexp">0</sup></b>
   <small id="info">–</small>
   <small id="fps">– fps</small>
   <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
 <button class="tog" id="tog" aria-label="Bedienung ein- oder ausblenden">◐</button>
+<button class="tog infob" id="infoBtn" aria-label="Hintergrundinfos">ⓘ</button>
+<div class="about" id="about" hidden>
+ <div class="sheet" role="dialog" aria-label="Hintergrund">
+  <button class="close" id="closeInfo">Schließen</button>
+  <h2>Was du hier siehst</h2>
+  <p class="now">Gerade: Zoom 10<sup id="nexp">0</sup> · <span id="ntxt">–</span></p>
+  <nav class="chips">
+   <a href="#i-menge">Die Menge</a><a href="#i-farben">Farben</a><a href="#i-genau">Genauigkeit</a><a href="#i-misi">Misiurewicz-Punkte</a><a href="#i-mini">Mini-Mandelbrots</a><a href="#i-musik">Musik</a><a href="#i-grenzen">Grenzen</a>
+  </nav>
+
+  <h3 id="i-menge">Die Mandelbrot-Menge</h3>
+  <p>Jeder Bildpunkt steht für eine komplexe Zahl <span class="f">c = x + iy</span>. Für diesen Punkt beginnt man mit <span class="f">z = 0</span> und rechnet immer wieder <span class="f">z ← z² + c</span>.</p>
+  <ul>
+   <li><b>Draußen:</b> Wird der Betrag von <span class="f">z</span> einmal größer als 2, wächst er danach garantiert ins Unendliche. Der Punkt gehört nicht zur Menge.</li>
+   <li><b>Drin:</b> Bleibt <span class="f">z</span> für immer beschränkt, gehört der Punkt dazu. Das sind die schwarzen Flächen.</li>
+  </ul>
+  <p>„Für immer“ kann man nicht ausprobieren. Deshalb gibt es eine Obergrenze an Schritten: Was bis dahin nicht entkommen ist, wird als „drin“ gezeichnet. Am Rand entscheidet sich das immer später, deshalb braucht man dort und in der Tiefe viele Iterationen. Der Rand ist unendlich fein verästelt: Egal wie weit man hineinzoomt, es kommen immer neue Formen.</p>
+
+  <h3 id="i-farben">Was die Farben bedeuten</h3>
+  <p>Die Farbe zeigt grob, <b>wie schnell ein Punkt entkommt</b>, also nach wie vielen Schritten <span class="f">|z|</span> die Grenze überschreitet. Damit keine harten Stufen entstehen, wird die Schrittzahl mit dem Betrag beim Entkommen geglättet (<span class="f">n + 1 − log₂ log₂ |z|</span>).</p>
+  <ul>
+   <li>Gleiche Farbe heißt gleich schnell entkommen. Die Farbbänder sind also Höhenlinien rund um die Menge.</li>
+   <li>Je näher am Rand, desto länger dauert es, und desto dichter liegen die Bänder.</li>
+   <li>Schwarz heißt, dass der Punkt innerhalb des Budgets nicht entkommen ist.</li>
+   <li>Die Musik verschiebt die Palette, ein Beat lässt das Bild kurz aufhellen. Die Farbdichte wird an die Tiefe angepasst, damit die Bänder in jeder Zoomstufe ähnlich breit wirken.</li>
+  </ul>
+
+  <h3 id="i-genau">Rechengenauigkeit: Warum Zahlen ausgehen</h3>
+  <p>Grafikkarten rechnen im Browser mit <b>float32</b>, also etwa 7 gültigen Stellen. Die Koordinaten liegen um 1 herum. Ab etwa Zoom 10<sup>5</sup> unterscheiden sich benachbarte Pixel nur noch in Stellen, die float32 nicht mehr speichern kann. Viele Pixel bekommen dieselbe Zahl, und das Bild wird klötzchenhaft. <b>Double</b> mit 16 Stellen schiebt die Grenze bis etwa 10<sup>14</sup>, ist im Browser auf der GPU aber gar nicht verfügbar.</p>
+  <p><b>Die Lösung heißt Störungsrechnung (Perturbation).</b> Nur ein einziger Referenzpunkt wird mit hoher Genauigkeit berechnet: hier mit 220 Bit Festkomma, das sind rund 66 Dezimalstellen, im Prozessor. Jedes Pixel rechnet auf der GPU nur noch seine <b>winzige Abweichung</b> <span class="f">δ</span> von dieser Referenzbahn:</p>
+  <p><span class="f">δ ← 2·Z·δ + δ² + δc</span></p>
+  <p>Die Abweichung ist zwar winzig, aber float32 kann winzige Zahlen bis etwa 10<sup>−38</sup> darstellen und rechnet mit ihnen relativ genau. Kommt eine Pixelbahn der Null näher als die Abweichung selbst, würde die Rechnung ungenau. Dann wird neu angesetzt: Die Abweichung wird zum vollen Wert, und die Referenz beginnt wieder bei Schritt 0. Dieses „Rebasing“ verhindert Bildfehler.</p>
+
+  <h3 id="i-misi">Misiurewicz-Punkte</h3>
+  <p>Benannt nach dem Mathematiker Michał Misiurewicz. Bei diesen Punkten fällt die Bahn von 0 nach <span class="f">k</span> Schritten in einen Zyklus der Länge <span class="f">p</span>, ohne je wieder 0 zu erreichen. Man schreibt <span class="f">M<sub>k,p</sub></span>. Beispiel <span class="f">c = i</span>: 0 → i → −1+i → −i → −1+i → … also <span class="f">M<sub>2,2</sub></span>.</p>
+  <ul>
+   <li>Sie liegen <b>exakt auf dem Rand</b>, an Verzweigungen und in den Zentren von Spiralen. Deshalb eignen sie sich als Zoomziel.</li>
+   <li>Sie sind <b>selbstähnlich</b>: Vergrößert man um den Faktor <span class="f">|λ|</span> und dreht um den Winkel von <span class="f">λ</span>, sieht das Bild wieder gleich aus. <span class="f">λ</span> ist der Multiplikator des Zyklus. Daher kommen die endlosen, aber auf Dauer gleichförmigen Spiralen.</li>
+   <li>Die Startpunkte hier: Seepferdchen-Spirale <span class="f">M<sub>24,1</sub></span> (|λ| ≈ 1,04, sehr enge Spirale), Krone <span class="f">M<sub>37,4</sub></span>, Dendrit <span class="f">M<sub>2,2</sub></span>.</li>
+   <li>Praktisch: Weil die Bahn periodisch wird, genügen ein paar Dutzend Referenzwerte für beliebig viele Schritte.</li>
+  </ul>
+
+  <h3 id="i-mini">Mini-Mandelbrots und die Ziel-Kette</h3>
+  <p>Am ganzen Rand sitzen <b>verkleinerte Kopien der gesamten Menge</b>. Jede hat einen Kern mit einer Periode <span class="f">p</span>: Die Bahn von 0 kehrt dort nach genau <span class="f">p</span> Schritten zu 0 zurück. So findet das Programm sie:</p>
+  <ul>
+   <li><b>Periode bestimmen:</b> Mit der Ball-Methode rechnet man eine kleine Kreisscheibe um einen Punkt mit. Der erste Schritt, bei dem die Scheibe die 0 enthält, verrät die Periode.</li>
+   <li><b>Kern finden:</b> Das Newton-Verfahren löst <span class="f">z<sub>p</sub>(c) = 0</span> mit 220 Bit Genauigkeit.</li>
+   <li><b>Größe und Drehung:</b> Sie ergeben sich aus den Ableitungen entlang der Bahn.</li>
+   <li><b>Weiter in die Tiefe:</b> Eine bekannte Stelle der großen Menge, etwa das Seepferdchen-Tal, wird auf die Kopie übertragen (<span class="f">c ≈ Kern + Größe · c′</span>). Dort beginnt die Suche nach der nächsten Mini-Mandelbrot.</li>
+  </ul>
+  <p>Die Verzierungen rund um eine tiefe Mini-Mandelbrot spiegeln den Weg wider, auf dem man zu ihr gekommen ist. Darum sieht jede Kette anders aus. Beim Tippen ins Bild sucht das Programm die nächste Mini-Mandelbrot am getippten Punkt.</p>
+
+  <h3 id="i-musik">Wie die Musik steuert</h3>
+  <ul>
+   <li><b>Lautstärke:</b> Zoomtempo</li>
+   <li><b>Bass</b> (30–160 Hz): Steigt er deutlich über seinen gleitenden Mittelwert, zählt das als Beat. Das bringt einen Schub, einen Lichtblitz und einen Farbsprung.</li>
+   <li><b>Klangfarbe</b> (spektraler Schwerpunkt): Drehrichtung und mit, welches Tal als Nächstes angesteuert wird</li>
+   <li><b>Energie:</b> wie weit das Bild hin- und herschwenkt</li>
+  </ul>
+
+  <h3 id="i-grenzen">Warum der Zoom irgendwann neu beginnt</h3>
+  <ul>
+   <li>Mit jeder Stufe der Kette wächst die Periode, oft um den Faktor 4 bis 25, und mit ihr die Zahl der nötigen Iterationen. Das Budget liegt bei 20.000 Schritten pro Pixel und Bild. Ab Periode 5000 geht der Zoom deshalb eine Ebene zurück und wählt ein anderes Tal.</li>
+   <li>Die Abweichungen in float32 reichen bis etwa Zoom 10<sup>30</sup>. Danach beginnt eine neue Reise.</li>
+   <li>Die fps-Zeile oben links zeigt, wie sehr dein Gerät gerade arbeitet. Die Stufe „Schnell“ rechnet nur ein Viertel der Pixel.</li>
+  </ul>
+ </div>
+</div>
 <div class="bar" id="bar">
   <button id="demo">▶ Demo-Song</button>
   <label class="btn" id="fileBtn">♪ Musik laden<input type="file" id="file" accept="audio/*"></label>
@@ -330,6 +413,12 @@ cv.addEventListener('click', e => {
   job('tap', S.tapG[0], S.tapG[1], sc * 0.08, sc * 0.03);
 });
 $('tog').onclick = () => document.body.classList.toggle('hide');
+const about = $('about');
+$('infoBtn').onclick = () => { about.hidden = false; $('closeInfo').focus(); };
+$('closeInfo').onclick = () => { about.hidden = true; $('infoBtn').focus(); };
+about.addEventListener('click', e => { if (e.target === about) about.hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape') about.hidden = true; });
+for (const a of about.querySelectorAll('.chips a')) a.onclick = e => { e.preventDefault(); about.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth'}); };
 
 let q = 0.75;
 function resize(){
@@ -514,8 +603,10 @@ function frame(now){
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   fpsAcc += dt; fpsN++;
   if (now - fpsT > 500) { $('fps').textContent = Math.round(fpsN / fpsAcc) + ' fps · ' + cv.width + '×' + cv.height + ' · ' + iters + ' It.'; fpsAcc = 0; fpsN = 0; fpsT = now; }
-  $('depth').textContent = 'Zoom 10^' + S.depth.toFixed(1);
+  $('dexp').textContent = S.depth.toFixed(1).replace('.', ',');
   $('info').textContent = (T.from ? T.from + ' · ' : '') + T.name + (S.wait ? ' · sucht weiter …' : '');
+  if (!about.hidden && now - (S.nowT || 0) > 400) { S.nowT = now;
+    $('nexp').textContent = S.depth.toFixed(1).replace('.', ','); $('ntxt').textContent = T.name + ' · ' + iters.toLocaleString('de-DE') + ' Iterationen pro Pixel' + (T.kind === 'M' ? ' · Vorperiode ' + (T.len - T.per) + ', Periode ' + T.per : ''); }
   bars.forEach((el, i) => el.style.height = Math.max(4, A.bands[i] * 100) + '%');
   requestAnimationFrame(frame);
 }

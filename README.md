@@ -10,7 +10,7 @@ Endloser Mandelbrot-Zoom, der auf Musik reagiert. Läuft komplett im Browser (We
 - **♪ Musik laden**: Audiodatei wählen, oder **Mikrofon** einschalten und Musik daneben laufen lassen
 - **Startpunkt**: Seepferdchen-Spirale, Krone, Dendrit
 - **Ins Bild tippen**: Die nächste Mini-Mandelbrot am getippten Punkt wird neues Ziel, danach geht die automatische Kette von dort weiter
-- **◐** oben rechts blendet die Bedienung aus
+- **◐** oben rechts blendet die Bedienung aus, **ⓘ** öffnet Hintergrundinfos (Menge, Farben, Genauigkeit, Misiurewicz-Punkte, Mini-Mandelbrots, Musik, Grenzen)
 - **Qualität**: Schnell / Mittel / Scharf (Renderauflösung 50 / 75 / 100 %)
 - **Tempo** und **Reaktion auf Musik** als Regler
 
@@ -21,7 +21,7 @@ Endloser Mandelbrot-Zoom, der auf Musik reagiert. Läuft komplett im Browser (We
 - **Iterationen** wachsen mit der Tiefe, etwa um p·ln10/ln|λ| je Zehnerpotenz (λ = Multiplikator des Zyklus).
 - **Musik** (Web Audio): Lautstärke bestimmt das Zoomtempo, Bass-Beats geben Schub, einen Lichtblitz und einen Farbsprung, der spektrale Schwerpunkt steuert die Drehung.
 - **Ziel-Kette**: Nach einer Spiralphase am Startpunkt sucht ein Web Worker die nächste Mini-Mandelbrot (Ball-Methode für die Periode, Newton in 220-Bit-Festkomma-BigInt für den Kern, Größe und Drehung aus den Ableitungen). Bei jeder Mini-Mandelbrot wird eine Stelle der großen Menge (Seepferdchen-Tal, Elefanten-Tal, Krone, Doppelspirale, Antenne …) auf die Kopie übertragen und dort die nächste gesucht. Welche Stelle, hängt mit von der Klangfarbe ab.
-- **Sackgassen**: Würde die nächste Periode das Iterationsbudget sprengen (> 5000) oder ist nichts zu finden, zoomt die Ansicht eine Ebene heraus und wählt ein anderes Tal. Nach vier Rückschritten oder an der Genauigkeitsgrenze (10^29,5) beginnt sie neu.
+- **Sackgassen**: Würde die nächste Periode das Iterationsbudget sprengen (> 5000) oder ist nichts zu finden, zoomt die Ansicht eine Ebene heraus und wählt ein anderes Tal. Nach vier Rückschritten oder an der Genauigkeitsgrenze (10³⁰) beginnt sie neu.
 
 ## Ideen
 
