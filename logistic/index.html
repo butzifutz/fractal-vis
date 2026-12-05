@@ -106,7 +106,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   <p>Hinter dem Diagramm steckt eine dritte Achse: die Zeit <span class="f">n</span>. Jede Spalte ist eigentlich eine ganze Bahn <span class="f">x<sub>0</sub>, x<sub>1</sub>, x<sub>2</sub>, …</span>, die man von der Seite nur zusammengeschoben sieht. Die Drehung um 90° klappt diese Achse auf. Für einen schmalen Streifen um die Bildmitte siehst du dann, wie sich die Bahn vom Startwert <span class="f">x<sub>0</sub></span> aus entwickelt: Sie schwingt ein und läuft dann in einen festen Wert, einen Zyklus oder ins Chaos.</p>
 
   <h3 id="i-strasse">Die Straße</h3>
-  <p>Im Straßenmodus liegt das Diagramm flach, und du fährst entlang <span class="f">r</span> auf <span class="f">r<sub>∞</sub></span> zu. An jeder Verdopplung teilt sich die Spur, und die Musik entscheidet bei jedem Beat, ob es links oder rechts weitergeht.</p>
+  <p>Im Straßenmodus ist das Diagramm um die r-Achse gekippt und liegt flach vor dir wie eine Landschaft. Du fährst auf der Kurve entlang auf <span class="f">r<sub>∞</sub></span> zu, die Kamera lenkt ihren Bögen nach. An jeder Verdopplung teilt sich die Spur, und der Zufall entscheidet, ob es links oder rechts weitergeht.</p>
   <ul>
    <li>Die Zeit skaliert mit dem Zoom: Gefahren wird in <span class="f">u = −ln(r<sub>∞</sub> − r)</span>. Jede Verdopplung ist dann gleich lang, nämlich <span class="f">ln δ ≈ 1,54</span>, obwohl sie in <span class="f">r</span> jedes Mal 4,67-mal kürzer wird.</li>
    <li>Seitlich zoomt die Kamera im selben Takt um <span class="f">α</span> pro Verdopplung. So bleiben die Abzweigungen gleich breit, egal wie tief man ist.</li>
@@ -119,10 +119,10 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   <h3 id="i-musik">Wie die Musik steuert</h3>
   <ul>
    <li><b>Lautstärke:</b> Zoom- und Fahrtempo</li>
-   <li><b>Beat:</b> ein Lichtblitz, im Straßenmodus die Wahl der Spur, beim Zoom eher ein kleineres Fenster</li>
+   <li><b>Beat:</b> ein Lichtblitz und ein kurzer Schub, beim Zoom eher ein kleineres Fenster</li>
    <li><b>Ein ruhigerer Abschnitt nach etwa 24 Beats:</b> schnell zurück und hinein in eine andere Periode</li>
    <li><b>Klangfarbe:</b> Farbton</li>
-   <li><b>Ansicht „Auto“:</b> Alle 32 Beats klappt das Bild für 8 Beats auf die Zeitreihe um.</li>
+   <li><b>Ansicht „Auto“</b> (nicht voreingestellt): Alle 32 Beats klappt das Bild für 8 Beats auf die Zeitreihe um. Während der Drehung wirkt es kurz räumlich, danach ist es wieder flach.</li>
   </ul>
   </div>
  </div>
@@ -138,8 +138,8 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
     <option value="road">Straße</option>
   </select>
   <select id="view" aria-label="Ansicht">
-    <option value="auto">Ansicht: Auto</option>
     <option value="diag">Ansicht: Diagramm</option>
+    <option value="auto">Ansicht: Auto (dreht mit der Musik)</option>
     <option value="time">Ansicht: Zeitreihe (90°)</option>
   </select>
   <select id="roadSel" aria-label="Straße">
@@ -394,7 +394,7 @@ function renderZoom(dt, v){
   const ct = Math.cos(S.theta), st = Math.sin(S.theta), norm = 1 / (ct + st);
   const M = Math.max(40, Math.floor(budget / W)), dr = (v.r1 - v.r0) / W, sy = H / (v.x1 - v.x0);
   const slab = 1 - .985 * st, moving = !!S.anim;
-  const decay = moving ? .55 : .82;
+  const decay = moving ? 0 : .7;   // beim Zoomen jedes Bild neu, sonst entstehen versetzte Geisterlinien
   for (let i = 0; i < dens.length; i++) dens[i] *= decay;
   for (let i = 0; i < W; i++) {
     const Xr = -1 + 2 * (i + .5) / W;
@@ -437,41 +437,51 @@ function startRoad(i){
   let x = .5; for (let k = 0; k < 20000; k++) x = R.rStart * x * (1 - x);
   // Spur: der Zykluspunkt nächst 0,5
   let best = x, y = x; for (let k = 0; k < R.p * 4; k++) { y = R.rStart * y * (1 - y); if (Math.abs(y - .5) < Math.abs(best - .5)) best = y; }
-  S.xLane = S.xCam = best; S.camX = x; S.rx = null; S.period = R.p;
+  S.xLane = S.xCam = best; S.rx = null; S.period = R.p; S.phi = 0; S.lastPer = 0;
   say('Straße: ' + R.name, 2200);
 }
-const SAMPLES = 320, D0 = .03, DL = 7;
+const SAMPLES = 320, D0 = .02, DL = 6.5;
 const tmp = new Float64Array(4096);
 function renderRoad(dt){
-  // Kamera schaut flach über das liegende Diagramm. Seitlich wird jede Probe in ihrer eigenen Tiefe um α pro
-  // Verdopplung gestreckt, so dass jede Gabelung gleich breit aussieht; die Referenzspur läuft in der Mitte.
-  const R = S.road, u0 = S.u, hor = H * .26, base = H * 1.02, cx = W / 2;
+  // Das Diagramm liegt als Ebene vor dir: vorwärts r (in u = −ln(r∞ − r), damit jede Gabelung gleich lange dauert),
+  // seitlich x mit dem Zoom α pro Verdopplung. Die Kurve wird nicht begradigt; die Kamera lenkt ihr nach.
+  const R = S.road, u0 = S.u, hor = H * .3, base = H * 1.05, cx = W / 2, FW = W * .55, F0 = FW * .9;
   const lat0 = W * .5 / .35 * Math.exp((u0 - S.uFirst) * LN_A / LN_D);
   if (!S.rx || S.rx.length !== SAMPLES) S.rx = new Float64Array(SAMPLES).fill(.4);
-  for (let i = 0; i < dens.length; i++) dens[i] *= .45;
-  let prevY = base, ref = S.xLane;
+  for (let i = 0; i < dens.length; i++) dens[i] *= .35;
+  const co = Math.cos(S.phi), si = Math.sin(S.phi);
+  let ref = S.xLane, prevY = base, headL = 0, headF = 0;
   for (let j = 0; j < SAMPLES; j++) {
     const d = D0 * Math.pow(DL / D0, j / (SAMPLES - 1)), u = u0 + d, r = R.rInf - Math.exp(-u);
-    const pers = 1 / (1 + d * 1.1), y = hor + (base - hor) * pers, ys = Math.max(1, Math.min(16, Math.ceil(prevY - y))); prevY = y;
     const nd = Math.max(0, (u - S.uFirst) / LN_D + 1), P = Math.min(2048, Math.max(8, Math.round(R.p * 2 ** Math.ceil(nd) * 1.6)));
     let x = S.rx[j]; if (!(x > 0 && x < 1)) x = .4;
     for (let k = 0; k < 160; k++) x = r * x * (1 - x);
     for (let k = 0; k < P; k++) { x = r * x * (1 - x); tmp[k] = x; }
     S.rx[j] = x;
-    // Referenzspur fortsetzen: nächster Punkt, an Gabelungen die gewählte Seite
+    // gewählte Spur verfolgen: nächster Punkt, an einer Gabelung die gewürfelte Seite
     let c = tmp[0], dc = Math.abs(c - ref), c2 = NaN, d2 = Infinity;
     for (let k = 1; k < P; k++) { const e = Math.abs(tmp[k] - ref); if (e < dc) { dc = e; c = tmp[k]; } }
     for (let k = 0; k < P; k++) { const e = Math.abs(tmp[k] - ref); if ((tmp[k] - ref) * (c - ref) < 0 && e < d2) { d2 = e; c2 = tmp[k]; } }
     if (d2 < 4 * dc + 1e-9) c = (S.side > 0) === (c2 > c) ? c2 : c;
     ref = c;
-    if (j === 0) { S.xLane = c; const u = new Set(); for (let k = 0; k < P; k++) u.add(Math.round(tmp[k] * 1e8)); S.period = u.size < P * .6 ? u.size : 0; }
-    const sc = lat0 * pers, yi = Math.floor(y), bright = .6 + 2.5 * pers;
+    if (j === 0) { S.xLane = c; const s = new Set(); for (let k = 0; k < P; k++) s.add(Math.round(tmp[k] * 1e8)); S.period = s.size < P * .6 ? s.size : 0; }
+    if (!headF && d > .35) { headL = (ref - S.xCam) * lat0; headF = d * FW; }
+    const f = d * FW, yc = hor + (base - hor) / (1 + f / F0), ys = Math.max(1, Math.min(16, Math.ceil(prevY - yc))); prevY = yc;
     for (let k = 0; k < P; k++) {
-      const sx = Math.floor(cx + (tmp[k] - ref) * sc);
+      const l = (tmp[k] - S.xCam) * lat0, l2 = l * co - f * si, f2 = l * si + f * co;
+      if (f2 <= 1) continue;
+      const pers = 1 / (1 + f2 / F0), sx = Math.floor(cx + l2 * pers), sy = Math.floor(hor + (base - hor) * pers);
       if (sx < 0 || sx >= W) continue;
-      for (let e = 0; e < ys; e++) { const yy = yi + e; if (yy >= 0 && yy < H) dens[yy * W + sx] += bright; }
+      const b = .6 + 2.5 * pers;
+      for (let e = 0; e < ys; e++) { const yy = sy + e; if (yy >= 0 && yy < H) dens[yy * W + sx] += b; }
     }
   }
+  // Kamera: seitlich auf die Spur, Blickrichtung entlang der Kurve
+  S.xCam += (S.xLane - S.xCam) * Math.min(1, dt * 6);
+  if (headF) S.phi += (Math.atan2(headL, headF) - S.phi) * Math.min(1, dt * 2.5);
+  // neue Gabelung erreicht: Seite für die nächste zufällig wählen
+  if (S.period && S.period > (S.lastPer || 0)) { S.side = Math.random() < .5 ? 1 : -1; }
+  if (S.period) S.lastPer = S.period;
   return hor;
 }
 
@@ -513,7 +523,7 @@ function frame(now){
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   analyse(dt);
   const sens = +$('sens').value, spd = +$('speed').value, playing = an && (micStream || !audio.paused || Demo.on);
-  if (A.beat) { A.beat = 0; S.beats++; S.levelBeats++; S.flash = 1; S.side = Math.random() < .5 + (A.cent - .3) ? 1 : -1; S.pulse = (S.pulse || 0) + .35; }
+  if (A.beat) { A.beat = 0; S.beats++; S.levelBeats++; S.flash = 1; S.pulse = (S.pulse || 0) + .35; }
   S.flash *= Math.exp(-dt * 6); S.pulse = (S.pulse || 0) * Math.exp(-dt * 3);
   S.hue += dt * (playing ? (A.cent - .3) * .5 * sens : .02);
   buildLut(S.hue, S.flash);
