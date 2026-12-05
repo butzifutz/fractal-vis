@@ -1,9 +1,10 @@
 # fractal-vis
 
-Zwei Fraktal-Visualisierungen, die auf Musik reagieren:
+Drei Fraktal-Visualisierungen, die auf Musik reagieren:
 
 - **Mandelbrot-Deep-Zoom**: https://butzifutz.github.io/fractal-vis/
 - **IFS: Barnsley-Farn & Romanesko**: https://butzifutz.github.io/fractal-vis/ifs/ (siehe unten)
+- **Logistische Gleichung**: https://butzifutz.github.io/fractal-vis/logistic/ (siehe unten)
 
 Endloser Mandelbrot-Zoom, der auf Musik reagiert. Läuft komplett im Browser (WebGL2), eine einzige `index.html`.
 
@@ -48,3 +49,13 @@ Punktwolken per **Chaos Game**: Jeder neue Punkt fliegt sichtbar vom vorigen Pun
 - **Endloser Zoom ohne Präzisionsproblem**: Die Kamera fährt auf einer Spiralbahn (Potenz F^τ um den Fixpunkt) in eine Kopie F(A) hinein; ist sie bildfüllend, wird die Kamera zurückgesetzt und F auf einen Stapel gelegt. Gezeichnet werden drei Lagen derselben Punktwolke (vorige Ebene, aktuelle, nächste). Rein und raus beliebig weit. Ziele: Romanesko-Spiralmitte f_A^F (F = Fibonacci-Zahl, weil 13·137,5° nur −12,4° ergibt), Knospe k = f_A^k ∘ f_B; Farnspitze f₂⁵, Fiederblatt f₂^k ∘ f₃.
 - **Musik**: Lautstärke → Punkte pro Sekunde; Lautstärke gegenüber dem längeren Mittel → Zoomrichtung (rein/raus); Beat → Punkteschwall, Spiral-Highlight, Ziel eher Knospe/Fiederblatt; Klangfarbe → Farbton/Drehung; Lautstärke kippt in 3D die Knospen (Kippwinkel α).
 - **Bedienung**: Ziehen dreht (3D), Mausrad oder zwei Finger zoomen. Auto-Qualität regelt die Zahl der gezeichneten Punkte auf ~30 fps.
+
+---
+
+# Logistische Gleichung (`logistic/`)
+
+x_{n+1} = r·x_n·(1 − x_n), gerechnet im Prozessor mit doppelter Genauigkeit und als Dichtebild dargestellt (logarithmische Helligkeit: Zyklen leuchten, Chaos bleibt Schleier).
+
+- **Diagramm-Zoom**: Start bei r = 2…4. Der Zoom sucht automatisch Fenster (periodische Spalten, die links an Chaos grenzen; relative Periode ≥ 3) und fährt in deren mittleres Band um x = 0,5, eine verkleinerte, teils gespiegelte Kopie des ganzen Diagramms (3 → 9 → 27 → 81 …). Musik: Tempo; nach ~24 Beats an einer ruhigeren Stelle schnell zurück und in ein Fenster anderer Periode.
+- **90°-Drehung**: die verborgene Zeitachse n wird aufgeklappt; für einen Streifen um die Bildmitte sieht man die Bahn ab x₀ (Einschwingen → Fixpunkt, Zyklus oder Chaos). Ansicht „Auto“: alle 32 Beats für 8 Beats.
+- **Straße**: das Diagramm liegt als Fahrbahn; gefahren wird in u = −ln(r∞ − r), sodass jede Verdopplung gleich lange dauert (ln δ); seitlich zoomt die Kamera um α pro Verdopplung. An jeder Gabelung wählt der Beat die Spur. Kaskaden: Hauptkaskade, Fenster Periode 3 und 5; Häufungspunkte r∞ vorab mit 50 Stellen berechnet (`tools/logistic/feig.py`).

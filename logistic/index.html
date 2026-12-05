@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logistische Gleichung zur Musik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, technisch, das Bild spricht
+   IDEA: ein Oszilloskop für Populationen – Glut auf Mitternachtsblau
+   PICTURE: das Bifurkationsdiagramm selbst, randlos; im Straßenmodus liegt es als Fahrbahn
+   COLOUR and TYPE: Mitternachtsblau, Glut-Orange als Akzent; Inter Tight
+   LAYOUT: wie die beiden anderen Seiten: Anzeige oben links, Bedienleiste unten, Info als Seitenpanel */
+:root{color-scheme:dark;--ink:#f2f2f2;--dim:#a8acc0;--panel:rgba(8,10,24,.72);--acc:#ffb35c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05060f;color:var(--ink);font:15px/1.4 "Inter Tight",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}
+.hud{position:fixed;top:12px;left:12px;padding:10px 12px;background:var(--panel);border-radius:10px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;transition:opacity .3s;max-width:calc(100% - 130px)}
+.hud b{font-size:24px;font-weight:700;display:block;line-height:1.1}
+.hud sup{font-size:.6em;margin-left:1px}
+.hud small{color:var(--dim);font-size:13px;display:block}
+.meter{display:flex;gap:3px;margin-top:8px;height:22px;align-items:flex-end}
+.meter i{flex:1;width:10px;background:var(--acc);border-radius:2px;height:4%;transition:height .06s}
+.bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(940px,calc(100% - 24px));padding:10px;background:var(--panel);border-radius:14px;backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;transition:opacity .3s;max-height:55vh;overflow-y:auto}
+.hide .bar,.hide .hud,.reading .bar,.reading .tog{opacity:0;pointer-events:none}
+.tog{position:fixed;top:12px;right:12px;width:44px;padding:0!important;justify-content:center;background:var(--panel)!important;font-size:20px!important}
+.infob{right:64px}
+button,select,label.btn,a.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:hover,label.btn:hover,a.btn:hover{background:rgba(255,255,255,.18)}
+button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:#111;border-color:var(--acc)}
+select option{background:#12142a}
+.rng{display:flex;flex-direction:column;font-size:13px;color:var(--dim);min-width:110px;flex:1}
+input[type=range]{width:100%;accent-color:var(--acc);height:24px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);padding:10px 14px;border-radius:10px;max-width:calc(100% - 140px);font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center}
+.msg.show{opacity:1}.reading .msg{opacity:0}
+.about{position:fixed;inset:0;z-index:5;display:flex;justify-content:flex-end;pointer-events:none}
+.about[hidden]{display:none}
+.sheet{pointer-events:auto;width:min(540px,100%);height:100%;display:flex;flex-direction:column;background:linear-gradient(90deg,rgba(5,6,15,.25),rgba(5,6,15,.62) 18%);line-height:1.6;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
+.shead{flex:none;padding:14px clamp(16px,4vw,32px) 4px;background:rgba(5,6,15,.8);border-bottom:1px solid rgba(255,255,255,.12);text-shadow:none}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.srow h2{margin:0;font-size:26px;line-height:1.1}.srow button{flex:none}
+.sbody{flex:1;overflow-y:auto;padding:4px clamp(18px,4vw,32px) 40px;overscroll-behavior:contain}
+.sheet h3{font-size:19px;margin:28px 0 6px;scroll-margin-top:8px}
+.sheet p,.sheet li{font-size:16px;color:#f0f0f6;max-width:62ch}
+.sheet ul{padding-left:20px}
+.f{font-family:ui-serif,Georgia,serif;font-style:italic;white-space:nowrap}
+.now{margin:0;background:rgba(255,179,92,.12);border-left:3px solid var(--acc);padding:8px 12px;border-radius:6px;font-size:14px;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 8px;margin:0 -4px}
+.chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(18,20,42,.85)}
+@media(max-width:600px){.hud{top:8px;left:8px;padding:8px 10px}.hud b{font-size:19px}.rng{min-width:40%}.msg{top:auto;bottom:260px;max-width:calc(100% - 24px)}.reading .hud{opacity:0}.sheet{background:rgba(5,6,15,.5)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud">
+  <b id="big">Zoom 10<sup id="dexp">0</sup></b>
+  <small id="info">–</small>
+  <small id="fps">– fps</small>
+  <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<button class="tog" id="tog" aria-label="Bedienung ein- oder ausblenden">◐</button>
+<button class="tog infob" id="infoBtn" aria-label="Hintergrundinfos">ⓘ</button>
+
+<div class="about" id="about" hidden>
+ <div class="sheet" role="dialog" aria-label="Hintergrund">
+  <div class="shead">
+   <div class="srow"><h2>Was du hier siehst</h2><button id="closeInfo">Schließen</button></div>
+   <p class="now">Gerade: <span id="ntxt">–</span></p>
+   <nav class="chips">
+    <a href="#i-gl">Gleichung</a><a href="#i-diag">Diagramm</a><a href="#i-feig">Feigenbaum</a><a href="#i-chaos">Chaos &amp; Fenster</a><a href="#i-kopie">Kopien</a><a href="#i-zeit">90°</a><a href="#i-strasse">Straße</a><a href="#i-genau">Genauigkeit</a><a href="#i-musik">Musik</a>
+   </nav>
+  </div>
+  <div class="sbody">
+  <h3 id="i-gl">Die logistische Gleichung</h3>
+  <p><span class="f">x<sub>n+1</sub> = r · x<sub>n</sub> · (1 − x<sub>n</sub>)</span></p>
+  <p>Ursprünglich ein Modell für Populationen: <span class="f">x</span> ist die Größe einer Population als Anteil der Kapazität ihres Lebensraums, <span class="f">r</span> die Wachstumsrate. Ist die Population klein, wächst sie um den Faktor <span class="f">r</span>. Ist sie groß, bremst der Faktor <span class="f">(1 − x)</span> sie wieder, etwa durch knappes Futter. Robert May hat 1976 gezeigt, wie viel Verhalten in dieser einen Zeile steckt.</p>
+
+  <h3 id="i-diag">Das Bifurkationsdiagramm</h3>
+  <p>Für jede Spalte, also jedes <span class="f">r</span>, wird die Gleichung erst eine Weile iteriert, bis die Einschwingphase vorbei ist. Danach werden viele weitere Werte <span class="f">x<sub>n</sub></span> eingetragen. Die Helligkeit zeigt, wie oft die Bahn an einer Stelle vorbeikommt.</p>
+  <ul>
+   <li><span class="f">r &lt; 3</span>: Die Population pendelt sich auf einen festen Wert ein, das ist eine Linie.</li>
+   <li>Bei <span class="f">r = 3</span> spaltet sie sich: Ab jetzt wechselt die Population zwischen zwei Werten, ein Jahr viel, ein Jahr wenig.</li>
+   <li>Bei <span class="f">r = 1 + √6 ≈ 3,449</span> wird daraus ein Viererzyklus, dann einer mit 8, 16 und so weiter. Die Verdopplungen kommen immer schneller.</li>
+  </ul>
+
+  <h3 id="i-feig">Feigenbaum-Konstanten</h3>
+  <p>Die Abstände zwischen den Verdopplungen schrumpfen jedes Mal um den Faktor <span class="f">δ = 4,6692…</span>, die Gabelungen werden in der Höhe jedes Mal um <span class="f">α = 2,5029…</span> enger. Die Verdopplungen häufen sich bei <span class="f">r<sub>∞</sub> = 3,5699456…</span>.</p>
+  <p>Das Überraschende, das Mitchell Feigenbaum 1975 entdeckt hat: Diese Zahlen sind <b>universell</b>. Jede Gleichung mit einem glatten, quadratischen Maximum zeigt dieselben Faktoren. Man hat sie auch in echten Systemen gemessen, etwa beim Tropfen eines Wasserhahns, in elektrischen Schaltkreisen und bei der Konvektion in Flüssigkeiten.</p>
+
+  <h3 id="i-chaos">Chaos und Fenster</h3>
+  <ul>
+   <li>Hinter <span class="f">r<sub>∞</sub></span> beginnt das <b>deterministische Chaos</b>: Die Gleichung hat keinen Zufall, und trotzdem wiederholt sich die Bahn nie. Zwei fast gleiche Startwerte laufen nach wenigen Schritten völlig auseinander.</li>
+   <li>Mitten im Chaos tauchen <b>Fenster</b> der Ordnung auf. Das größte beginnt bei <span class="f">r = 1 + √8 ≈ 3,8284</span> mit einem Dreierzyklus. Kurz davor springt die Bahn zwischen langen fast periodischen Phasen und chaotischen Ausbrüchen hin und her, das nennt man Intermittenz.</li>
+   <li>„Periode drei impliziert Chaos“, so der Titel einer Arbeit von Li und Yorke von 1975: Wo es einen Dreierzyklus gibt, gibt es auch Zyklen jeder anderen Länge. Das ist ein Spezialfall des Satzes von Sharkovskii.</li>
+   <li>In jedem Fenster läuft wieder eine Verdopplungskaskade ab (3, 6, 12 …) mit denselben Konstanten <span class="f">δ</span> und <span class="f">α</span>. Am Ende verschmelzen die Bänder plötzlich wieder, das ist eine Krise.</li>
+  </ul>
+
+  <h3 id="i-kopie">Selbstähnliche Kopien: der Zoom</h3>
+  <p>Jedes Fenster enthält in seinem mittleren Band, dem um <span class="f">x = 0,5</span>, eine verkleinerte und manchmal auf dem Kopf stehende <b>Kopie des ganzen Diagramms</b>: einen Ast, die Verdopplungen, Chaos und darin wieder Fenster. Der Zoom sucht automatisch solche Fenster. Er erkennt Spalten mit einem Zyklus, die links an Chaos grenzen, bestimmt dort das mittlere Band und fährt hinein.</p>
+  <p>Die Musik holt ihn ab und zu schnell zurück an den Anfang. Von dort geht es in ein Fenster mit einer anderen Periode.</p>
+
+  <h3 id="i-zeit">90°-Drehung: die Zeitreihe</h3>
+  <p>Hinter dem Diagramm steckt eine dritte Achse: die Zeit <span class="f">n</span>. Jede Spalte ist eigentlich eine ganze Bahn <span class="f">x<sub>0</sub>, x<sub>1</sub>, x<sub>2</sub>, …</span>, die man von der Seite nur zusammengeschoben sieht. Die Drehung um 90° klappt diese Achse auf. Für einen schmalen Streifen um die Bildmitte siehst du dann, wie sich die Bahn vom Startwert <span class="f">x<sub>0</sub></span> aus entwickelt: Sie schwingt ein und läuft dann in einen festen Wert, einen Zyklus oder ins Chaos.</p>
+
+  <h3 id="i-strasse">Die Straße</h3>
+  <p>Im Straßenmodus liegt das Diagramm flach, und du fährst entlang <span class="f">r</span> auf <span class="f">r<sub>∞</sub></span> zu. An jeder Verdopplung teilt sich die Spur, und die Musik entscheidet bei jedem Beat, ob es links oder rechts weitergeht.</p>
+  <ul>
+   <li>Die Zeit skaliert mit dem Zoom: Gefahren wird in <span class="f">u = −ln(r<sub>∞</sub> − r)</span>. Jede Verdopplung ist dann gleich lang, nämlich <span class="f">ln δ ≈ 1,54</span>, obwohl sie in <span class="f">r</span> jedes Mal 4,67-mal kürzer wird.</li>
+   <li>Seitlich zoomt die Kamera im selben Takt um <span class="f">α</span> pro Verdopplung. So bleiben die Abzweigungen gleich breit, egal wie tief man ist.</li>
+   <li>Eine Fahrt geht über die Hauptkaskade oder die Kaskaden in den Fenstern mit Periode 3 und Periode 5. Sie endet etwa bei Periode 512 · p. Danach würde die Einschwingzeit so lang, dass die Spuren in der Ferne nicht mehr scharf werden. Kurz vor jeder Verdopplung schwingt die Bahn ohnehin langsam ein, deshalb wirken die Gabelungen leicht verwischt.</li>
+  </ul>
+
+  <h3 id="i-genau">Rechengenauigkeit</h3>
+  <p>Gerechnet wird im Prozessor mit doppelter Genauigkeit, das sind etwa 16 Stellen. Das reicht für Fenster bis etwa <span class="f">10<sup>−11</sup></span> Breite. Die Häufungspunkte <span class="f">r<sub>∞</sub></span> der drei Kaskaden wurden vorab mit 50 Stellen berechnet, über superstabile Parameter mit Newton-Verfahren und Extrapolation.</p>
+
+  <h3 id="i-musik">Wie die Musik steuert</h3>
+  <ul>
+   <li><b>Lautstärke:</b> Zoom- und Fahrtempo</li>
+   <li><b>Beat:</b> ein Lichtblitz, im Straßenmodus die Wahl der Spur, beim Zoom eher ein kleineres Fenster</li>
+   <li><b>Ein ruhigerer Abschnitt nach etwa 24 Beats:</b> schnell zurück und hinein in eine andere Periode</li>
+   <li><b>Klangfarbe:</b> Farbton</li>
+   <li><b>Ansicht „Auto“:</b> Alle 32 Beats klappt das Bild für 8 Beats auf die Zeitreihe um.</li>
+  </ul>
+  </div>
+ </div>
+</div>
+
+<div class="bar" id="bar">
+  <button id="demo">▶ Demo-Song</button>
+  <label class="btn">♪ Musik laden<input type="file" id="file" accept="audio/*"></label>
+  <button id="play" disabled>Pause</button>
+  <button id="mic">Mikrofon</button>
+  <select id="mode" aria-label="Modus">
+    <option value="zoom">Diagramm-Zoom</option>
+    <option value="road">Straße</option>
+  </select>
+  <select id="view" aria-label="Ansicht">
+    <option value="auto">Ansicht: Auto</option>
+    <option value="diag">Ansicht: Diagramm</option>
+    <option value="time">Ansicht: Zeitreihe (90°)</option>
+  </select>
+  <select id="roadSel" aria-label="Straße">
+    <option value="auto">Straße: abwechselnd</option>
+    <option value="0">Hauptkaskade</option>
+    <option value="1">Fenster Periode 3</option>
+    <option value="2">Fenster Periode 5</option>
+  </select>
+  <button id="back">↩ Zurück</button>
+  <div class="rng"><span>Tempo</span><input type="range" id="speed" min="0" max="2" step="0.05" value="1"></div>
+  <div class="rng"><span>Reaktion auf Musik</span><input type="range" id="sens" min="0" max="2" step="0.05" value="1"></div>
+  <button id="full">Vollbild</button>
+  <a class="btn" href="https://butzifutz.github.io/fractal-vis/">Mandelbrot →</a>
+  <a class="btn" href="https://butzifutz.github.io/fractal-vis/ifs/">IFS →</a>
+</div>
+<div class="msg" id="msg"></div>
+<audio id="audio" loop></audio>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), msg = $('msg');
+const say = (t, ms = 3000) => { msg.textContent = t; msg.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => msg.classList.remove('show'), ms); };
+const LN_D = Math.log(4.669201609102991), LN_A = Math.log(2.502907875095893);
+const ROADS = [   // Häufungspunkte vorab mit 50 Stellen berechnet
+  { name: 'Hauptkaskade', p: 1, rInf: 3.5699456718709449, rStart: 2.9, rFirst: 3.0 },
+  { name: 'Fenster Periode 3', p: 3, rInf: 3.8494336811619179, rStart: 3.82845, rFirst: 3.8415 },
+  { name: 'Fenster Periode 5', p: 5, rInf: 3.7430055309324989, rStart: 3.73819, rFirst: 3.7411 },
+];
+const TOP = { r0: 2.0, r1: 4.0, x0: -0.02, x1: 1.02 };
+
+// ================= Audio (wie auf den anderen Seiten) =================
+const A = { level: 0, slow: 0, bass: 0, bassAvg: 0, cent: .3, beat: 0, lastBeat: 0, bands: new Array(8).fill(0) };
+let ac = null, an = null, srcEl = null, freq = null, wave = null;
+const audio = $('audio');
+function ensureAC(){
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = .55;
+    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); }
+  if (ac.state === 'suspended') ac.resume();
+}
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  ensureAC(); if (Demo.on) $('demo').click();
+  if (!srcEl) { srcEl = ac.createMediaElementSource(audio); srcEl.connect(an); srcEl.connect(ac.destination); }
+  audio.src = URL.createObjectURL(f);
+  audio.play().then(() => { $('play').disabled = false; $('play').textContent = 'Pause'; say('Spielt: ' + f.name); })
+    .catch(() => { $('play').disabled = false; $('play').textContent = 'Abspielen'; });
+};
+$('play').onclick = () => { ensureAC(); if (audio.paused) { audio.play(); $('play').textContent = 'Pause'; } else { audio.pause(); $('play').textContent = 'Abspielen'; } };
+let micStream = null;
+$('mic').onclick = async () => {
+  ensureAC();
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; $('mic').classList.remove('on'); return; }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    ac.createMediaStreamSource(micStream).connect(an);
+    $('mic').classList.add('on'); say('Mikrofon an – Musik daneben laufen lassen');
+  } catch (err) { say('Mikrofon ist hier gesperrt. Lade eine Audiodatei oder nutze den Demo-Song.', 6000); }
+};
+const Demo = (() => {
+  let on = false, timer = null, master = null, step = 0, next = 0, noise = null;
+  const BPM = 124, S16 = 60 / BPM / 4, BARS = 88;
+  const CH = [[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+  const BASS = [33,29,36,31], ARP = [0,1,2,1,0,2,1,2];
+  const mtof = m => 440 * 2 ** ((m - 69) / 12);
+  function parts(bar){
+    const b = bar % BARS;
+    if (b < 8)  return {pad:1, hat:1};
+    if (b < 16) return {pad:1, hat:1, kick:1};
+    if (b < 32) return {pad:1, hat:1, kick:1, bass:1, clap:1};
+    if (b < 40) return {pad:1, rise:1};
+    if (b < 56) return {pad:1, hat:1, kick:1, bass:1, clap:1, arp:1};
+    if (b < 64) return {pad:1, rise:1, arp: b >= 60 ? 1 : 0};
+    if (b < 80) return {pad:1, hat:1, kick:1, bass:1, clap:1, arp:1};
+    return {pad:1, hat: b < 84 ? 1 : 0};
+  }
+  function env(g, t, a, peak, d){ g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function kick(t){ const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+    env(g, t, .003, 1, .38); o.connect(g).connect(master); o.start(t); o.stop(t + .45); }
+  function nz(t, type, f, peak, d){ const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; fl.type = type; fl.frequency.value = f; env(g, t, .002, peak, d);
+    s.connect(fl).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + d + .05); }
+  function tone(t, type, f, peak, a, d, cut){ const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = cut; fl.Q.value = 4;
+    env(g, t, a, peak, d); o.connect(fl).connect(g).connect(master); o.start(t); o.stop(t + a + d + .05); }
+  function schedule(){
+    while (next < ac.currentTime + .15) {
+      const bar = Math.floor(step / 16), s = step % 16, P = parts(bar), ch = CH[bar % 4], t = next;
+      if (P.kick && s % 4 === 0) kick(t);
+      if (P.hat && s % 2 === 0) nz(t, 'highpass', 8000, s % 4 === 2 ? .22 : .08, .05);
+      if (P.clap && (s === 4 || s === 12)) nz(t, 'bandpass', 1500, .5, .16);
+      if (P.bass && s % 4 === 2) tone(t, 'sawtooth', mtof(BASS[bar % 4]), .45, .005, .22, 700);
+      if (P.pad && s === 0) for (const m of ch) for (const det of [-6, 6]) {
+        const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain();
+        o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; fl.type = 'lowpass'; fl.frequency.value = 1100;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.035, t + .6); g.gain.exponentialRampToValueAtTime(0.0001, t + 16*S16 + .4);
+        o.connect(fl).connect(g).connect(master); o.start(t); o.stop(t + 16*S16 + .5); }
+      if (P.arp) tone(t, 'square', mtof(ch[ARP[s % 8]] + 12), .07, .004, .12, 2600);
+      if (P.rise && s === 0 && bar % 8 === 4) {
+        const s2 = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), L = 64*S16;
+        s2.buffer = noise; s2.loop = true; fl.type = 'bandpass'; fl.frequency.setValueAtTime(400, t); fl.frequency.exponentialRampToValueAtTime(9000, t + L);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + L); g.gain.exponentialRampToValueAtTime(0.0001, t + L + .05);
+        s2.connect(fl).connect(g).connect(master); s2.start(t); s2.stop(t + L + .1); }
+      step++; next += S16;
+    }
+  }
+  return {
+    get on(){ return on; },
+    start(){ ensureAC();
+      if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1; }
+      master = ac.createGain(); master.gain.value = .6; master.connect(an); master.connect(ac.destination);
+      step = 0; next = ac.currentTime + .1; on = true; schedule(); timer = setInterval(schedule, 25); },
+    stop(){ on = false; clearInterval(timer); if (master) { const m = master; m.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => m.disconnect(), 400); } }
+  };
+})();
+$('demo').onclick = () => {
+  if (Demo.on) { Demo.stop(); $('demo').classList.remove('on'); $('demo').textContent = '▶ Demo-Song'; return; }
+  if (!audio.paused) { audio.pause(); $('play').textContent = 'Abspielen'; }
+  Demo.start(); $('demo').classList.add('on'); $('demo').textContent = '■ Demo-Song';
+  say('Demo-Song: live erzeugt, 124 BPM, ca. 3 Minuten');
+};
+function analyse(dt){
+  if (!an) return;
+  an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
+  let s = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; s += v*v; }
+  const rms = Math.sqrt(s / wave.length), hz = ac.sampleRate / an.fftSize;
+  let b = 0, bn = 0, num = 0, den = 0;
+  for (let i = 1; i < freq.length; i++) { const f = i*hz, v = freq[i]/255;
+    if (f > 30 && f < 160) { b += v; bn++; }
+    if (f < 8000) { num += f*v; den += v; } }
+  b /= bn || 1;
+  A.level += (Math.min(1, rms*3) - A.level) * Math.min(1, dt*8);
+  A.slow += (A.level - A.slow) * Math.min(1, dt*0.25);
+  A.bassAvg += (b - A.bassAvg) * Math.min(1, dt*1.5);
+  A.bass = b;
+  A.cent += ((den ? num/den/4000 : .3) - A.cent) * Math.min(1, dt*3);
+  const t = performance.now();
+  if (b > A.bassAvg * 1.25 && b > .35 && t - A.lastBeat > 280) { A.lastBeat = t; A.beat = 1; }
+  for (let k = 0; k < 8; k++) { const lo = Math.floor(2 ** (k + 1.5)), hi = Math.floor(2 ** (k + 2.5)); let m = 0;
+    for (let i = lo; i < hi && i < freq.length; i++) m = Math.max(m, freq[i]); A.bands[k] = m/255; }
+}
+const bars = [...$('meter').children];
+
+// ================= Puffer =================
+let W = 0, H = 0, img = null, px = null, dens = null, q = .75, budget = 1.2e6;
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(64, Math.round(cv.clientWidth * dpr * q)); H = Math.max(64, Math.round(cv.clientHeight * dpr * q));
+  cv.width = W; cv.height = H; img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer); dens = new Float32Array(W * H);
+  cols = new Float64Array(W).fill(.3);
+}
+let cols = new Float64Array(1);
+new ResizeObserver(resize).observe(cv);
+const lut = new Uint32Array(256);
+function buildLut(hue, flash){
+  for (let i = 0; i < 256; i++) {
+    const v = i / 255;
+    // Mitternachtsblau → Glut → Weiß, Farbton leicht verschiebbar
+    let r = Math.min(1, v * 2.1 + .02), g = Math.min(1, Math.max(0, v * 1.6 - .25) + v * .12), b = Math.min(1, .07 + v * .25 + Math.max(0, v - .75) * 2.4);
+    const c = Math.cos(hue), s = Math.sin(hue);   // Farbton um die Grauachse drehen
+    const m = (r + g + b) / 3; let dr = r - m, dg = g - m, db = b - m;
+    const ax = [1/Math.sqrt(3), 1/Math.sqrt(3), 1/Math.sqrt(3)];
+    const cr = [ax[1]*db - ax[2]*dg, ax[2]*dr - ax[0]*db, ax[0]*dg - ax[1]*dr];
+    r = m + dr*c + cr[0]*s; g = m + dg*c + cr[1]*s; b = m + db*c + cr[2]*s;
+    const k = 1 + flash * .35;
+    const R = Math.max(0, Math.min(255, r*255*k)), G = Math.max(0, Math.min(255, g*255*k)), B = Math.max(0, Math.min(255, b*255*k));
+    lut[i] = (255 << 24) | (B << 16) | (G << 8) | R;
+  }
+}
+const BG = (255 << 24) | (15 << 16) | (6 << 8) | 5;
+
+// ================= Zustand =================
+const S = { mode: 'zoom', view: { ...TOP }, anim: null, stack: [], target: 'Gesamtbild', lastP: 0, beats: 0, levelBeats: 0,
+  theta: 0, thetaT: 0, hue: 0, flash: 0, gain: 1, returning: false,
+  road: null, roadIdx: 0, u: 0, xLane: .6, xCam: .6, side: 1, camX: .3, rs: [], rx: null, rewind: false, period: 1 };
+
+// ================= Diagramm-Zoom =================
+const lerpRect = (a, b, t) => {
+  const ax = (w0, w1, c0, c1) => { const w = w0 * Math.pow(w1 / w0, t); const c = Math.abs(w0 - w1) < 1e-300 ? c0 + (c1 - c0) * t : c1 + (c0 - c1) * (w - w1) / (w0 - w1); return [c - w / 2, c + w / 2]; };
+  const [r0, r1] = ax(a.r1 - a.r0, b.r1 - b.r0, (a.r0 + a.r1) / 2, (b.r0 + b.r1) / 2);
+  const [x0, x1] = ax(a.x1 - a.x0, b.x1 - b.x0, (a.x0 + a.x1) / 2, (b.x0 + b.x1) / 2);
+  return { r0, r1, x0, x1 };
+};
+const zoomOf = (a, b) => Math.sqrt(((a.r1 - a.r0) / (b.r1 - b.r0)) * ((a.x1 - a.x0) / (b.x1 - b.x0)));
+// Fenster im Bild finden: periodische Spalten, die links an Chaos grenzen
+function periodOf(r, x0, eps){
+  let x = x0; for (let i = 0; i < 4000; i++) x = r * x * (1 - x);
+  const h = new Float64Array(520); for (let i = 0; i < 520; i++) { x = r * x * (1 - x); h[i] = x; }
+  for (let p = 1; p <= 256; p++) { if (Math.abs(h[519] - h[519 - p]) > eps) continue; let ok = true; for (let i = 518; i >= 519 - p && ok; i--) if (Math.abs(h[i] - h[i - p]) > eps) ok = false; if (ok) return p; }
+  return 0;
+}
+function findWindows(v){
+  const N = 600, dr = (v.r1 - v.r0) / N, eps = (v.x1 - v.x0) * 2e-4, per = new Int32Array(N);
+  for (let i = 0; i < N; i++) per[i] = periodOf(v.r0 + (i + .5) * dr, .3, eps);
+  const out = [];
+  for (let i = 1; i < N - 2; i++) {
+    if (per[i] > 0 && per[i - 1] === 0) {
+      let j = i; while (j < N && per[j] > 0) j++;
+      if (j - i >= (S.stack.length ? 2 : 1) && j < N) out.push({ rs: v.r0 + i * dr - dr / 2, rp: v.r0 + (i + .5) * dr, L: (j - i) * dr, p: per[i] });
+      i = j;
+    }
+  }
+  return out.sort((a, b) => b.L - a.L);
+}
+function bandRect(v, w){   // mittleres Band (enthält x = 0,5) der Fensterkopie
+  const r0 = w.rs, r1 = w.rs + 1.45 * w.L, NB = 1500, occ = new Uint8Array(NB), bw = (v.x1 - v.x0) / NB;
+  for (let k = 0; k < 30; k++) {
+    const r = w.rp + w.L * (0.03 + 1.15 * k / 29); let x = .5;
+    for (let i = 0; i < 1500; i++) x = r * x * (1 - x);
+    for (let i = 0; i < 2500; i++) { x = r * x * (1 - x); const b = Math.floor((x - v.x0) / bw); if (b >= 0 && b < NB) occ[b] = 1; }
+  }
+  const c = Math.floor((.5 - v.x0) / bw); if (c < 0 || c >= NB) return null;
+  let a = c, b = c, gap = 0;
+  // vom Bin bei 0,5 aus belegte Bins sammeln (Lücken bis 3 Bins überbrücken)
+  if (!occ[c]) { let d = 1; while (d < NB / 4 && !occ[c - d] && !occ[c + d]) d++; a = b = occ[c - d] ? c - d : c + d; }
+  for (gap = 0; a > 0 && gap <= 3; a--) gap = occ[a - 1] ? 0 : gap + 1;  a += gap;
+  for (gap = 0; b < NB - 1 && gap <= 3; b++) gap = occ[b + 1] ? 0 : gap + 1; b -= gap;
+  const xa = v.x0 + a * bw, xb = v.x0 + (b + 1) * bw;
+  if ((xb - xa) > .6 * (v.x1 - v.x0) || xb <= xa) return null;
+  const m = (xb - xa) * .1;
+  return { r0: r0 - .06 * w.L, r1, x0: xa - m, x1: xb + m };
+}
+function chooseTarget(){
+  const v = S.view;
+  if (v.r1 - v.r0 < 2e-11) { goBack('Genauigkeitsgrenze'); return; }
+  const pPar0 = S.stack.length ? S.stack[S.stack.length - 1].pTot : 1;
+  // nicht das eigene Fenster der Kopie (links im Bild) und nur echte Unterfenster
+  const ws = findWindows(v).filter(w => w.rs > v.r0 + .12 * (v.r1 - v.r0) && w.p % pPar0 === 0 && w.p / pPar0 >= 3).slice(0, 5);
+  const beatRecent = performance.now() - A.lastBeat < 600;
+  let order = ws.map((w, i) => i);
+  if (S.stack.length === 0) order = order.filter(i => ws[i].p !== S.lastP).concat(order.filter(i => ws[i].p === S.lastP));
+  const pick = beatRecent ? (S.beats % Math.max(1, Math.min(3, order.length))) : 0;
+  order = order.slice(pick).concat(order.slice(0, pick));
+  for (const i of order) {
+    const rect = bandRect(v, ws[i]);
+    if (!rect) continue;
+    const pPar = S.stack.length ? S.stack[S.stack.length - 1].pTot : 1, pTot = ws[i].p;   // gemessen wird die absolute Periode
+    S.anim = { from: { ...v }, to: rect, t: 0, fast: false, info: { p: ws[i].p, pTot } };
+    S.target = 'Fenster Periode ' + pTot + (pPar > 1 && pTot % pPar === 0 ? ' = ' + pPar + ' × ' + pTot / pPar : '');
+    if (S.stack.length === 0) S.lastP = ws[i].p;
+    return;
+  }
+  goBack('Kein Fenster mehr gefunden');
+}
+function goBack(why){
+  S.anim = { from: { ...S.view }, to: { ...TOP }, t: 0, fast: true, back: true };
+  S.stack = []; S.target = 'zurück zum Gesamtbild'; S.levelBeats = 0;
+  if (why) say('↩ ' + why, 2200);
+}
+function renderZoom(dt, v){
+  const ct = Math.cos(S.theta), st = Math.sin(S.theta), norm = 1 / (ct + st);
+  const M = Math.max(40, Math.floor(budget / W)), dr = (v.r1 - v.r0) / W, sy = H / (v.x1 - v.x0);
+  const slab = 1 - .985 * st, moving = !!S.anim;
+  const decay = moving ? .55 : .82;
+  for (let i = 0; i < dens.length; i++) dens[i] *= decay;
+  for (let i = 0; i < W; i++) {
+    const Xr = -1 + 2 * (i + .5) / W;
+    if (st > .02 && Math.abs(Xr) > slab) continue;
+    const r = v.r0 + (i + Math.random()) * dr; let x = cols[i];
+    if (!(x > 0 && x < 1)) x = .1 + .8 * Math.random();
+    for (let k = 0; k < 24; k++) x = r * x * (1 - x);
+    for (let k = 0; k < M; k++) {
+      x = r * x * (1 - x);
+      const y = Math.floor((v.x1 - x) * sy); if (y < 0 || y >= H) continue;
+      let cx = i;
+      if (st > .001) cx = Math.floor(((ct * Xr + st * (-1 + 2 * k / M)) * norm + 1) / 2 * W);
+      if (cx >= 0 && cx < W) dens[y * W + cx] += 1;
+    }
+    cols[i] = x;
+  }
+}
+function drawTimeLines(v){   // Bahnen ab x₀ für den Streifen um die Mitte
+  const st = Math.sin(S.theta), ct = Math.cos(S.theta); if (st < .12) return;
+  const N = 140, norm = 1 / (ct + st), slab = Math.max(.012, 1 - .985 * st), L = 3;
+  ctx.lineWidth = Math.max(1, H / 600); ctx.globalCompositeOperation = 'lighter';
+  for (let l = 0; l < L; l++) {
+    const Xr = -slab + 2 * slab * (l + .5) / L, r = v.r0 + (Xr + 1) / 2 * (v.r1 - v.r0);
+    let x = .2; const pts = [];
+    for (let n = 0; n <= N; n++) { pts.push([((ct * Xr + st * (-1 + 2 * n / N)) * norm + 1) / 2 * W, (v.x1 - x) / (v.x1 - v.x0) * H]); x = r * x * (1 - x); }
+    const col = 30 + 40 * l / L + S.hue * 57;
+    ctx.beginPath(); pts.forEach(([a, b], n) => n ? ctx.lineTo(a, b) : ctx.moveTo(a, b));
+    ctx.strokeStyle = `hsla(${col},95%,62%,${.1 * st})`; ctx.stroke();
+    ctx.fillStyle = `hsla(${col},95%,70%,${.85 * st})`; const s = Math.max(2, H / 260);
+    for (const [a, b] of pts) ctx.fillRect(a - s / 2, b - s / 2, s, s);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ================= Straße =================
+function startRoad(i){
+  S.roadIdx = i; S.road = ROADS[i]; const R = S.road;
+  S.u = -Math.log(R.rInf - R.rStart); S.uStart = S.u; S.uFirst = -Math.log(R.rInf - R.rFirst);
+  S.uEnd = S.uFirst + 9.3 * LN_D; S.rewind = false;
+  let x = .5; for (let k = 0; k < 20000; k++) x = R.rStart * x * (1 - x);
+  // Spur: der Zykluspunkt nächst 0,5
+  let best = x, y = x; for (let k = 0; k < R.p * 4; k++) { y = R.rStart * y * (1 - y); if (Math.abs(y - .5) < Math.abs(best - .5)) best = y; }
+  S.xLane = S.xCam = best; S.camX = x; S.rx = null; S.period = R.p;
+  say('Straße: ' + R.name, 2200);
+}
+const SAMPLES = 320, D0 = .03, DL = 7;
+const tmp = new Float64Array(4096);
+function renderRoad(dt){
+  // Kamera schaut flach über das liegende Diagramm. Seitlich wird jede Probe in ihrer eigenen Tiefe um α pro
+  // Verdopplung gestreckt, so dass jede Gabelung gleich breit aussieht; die Referenzspur läuft in der Mitte.
+  const R = S.road, u0 = S.u, hor = H * .26, base = H * 1.02, cx = W / 2;
+  const lat0 = W * .5 / .35 * Math.exp((u0 - S.uFirst) * LN_A / LN_D);
+  if (!S.rx || S.rx.length !== SAMPLES) S.rx = new Float64Array(SAMPLES).fill(.4);
+  for (let i = 0; i < dens.length; i++) dens[i] *= .45;
+  let prevY = base, ref = S.xLane;
+  for (let j = 0; j < SAMPLES; j++) {
+    const d = D0 * Math.pow(DL / D0, j / (SAMPLES - 1)), u = u0 + d, r = R.rInf - Math.exp(-u);
+    const pers = 1 / (1 + d * 1.1), y = hor + (base - hor) * pers, ys = Math.max(1, Math.min(16, Math.ceil(prevY - y))); prevY = y;
+    const nd = Math.max(0, (u - S.uFirst) / LN_D + 1), P = Math.min(2048, Math.max(8, Math.round(R.p * 2 ** Math.ceil(nd) * 1.6)));
+    let x = S.rx[j]; if (!(x > 0 && x < 1)) x = .4;
+    for (let k = 0; k < 160; k++) x = r * x * (1 - x);
+    for (let k = 0; k < P; k++) { x = r * x * (1 - x); tmp[k] = x; }
+    S.rx[j] = x;
+    // Referenzspur fortsetzen: nächster Punkt, an Gabelungen die gewählte Seite
+    let c = tmp[0], dc = Math.abs(c - ref), c2 = NaN, d2 = Infinity;
+    for (let k = 1; k < P; k++) { const e = Math.abs(tmp[k] - ref); if (e < dc) { dc = e; c = tmp[k]; } }
+    for (let k = 0; k < P; k++) { const e = Math.abs(tmp[k] - ref); if ((tmp[k] - ref) * (c - ref) < 0 && e < d2) { d2 = e; c2 = tmp[k]; } }
+    if (d2 < 4 * dc + 1e-9) c = (S.side > 0) === (c2 > c) ? c2 : c;
+    ref = c;
+    if (j === 0) { S.xLane = c; const u = new Set(); for (let k = 0; k < P; k++) u.add(Math.round(tmp[k] * 1e8)); S.period = u.size < P * .6 ? u.size : 0; }
+    const sc = lat0 * pers, yi = Math.floor(y), bright = .6 + 2.5 * pers;
+    for (let k = 0; k < P; k++) {
+      const sx = Math.floor(cx + (tmp[k] - ref) * sc);
+      if (sx < 0 || sx >= W) continue;
+      for (let e = 0; e < ys; e++) { const yy = yi + e; if (yy >= 0 && yy < H) dens[yy * W + sx] += bright; }
+    }
+  }
+  return hor;
+}
+
+// ================= Darstellung =================
+function present(){
+  // logarithmische Helligkeit: Zyklen (viele Treffer auf wenigen Pixeln) leuchten, Chaos bleibt ein Schleier
+  const smp = []; for (let i = 0; i < dens.length; i += 13) if (dens[i] > 0) smp.push(dens[i]);
+  smp.sort((a, b) => a - b); const top = smp.length ? smp[Math.floor(smp.length * .997)] : 1;
+  S.gain += (Math.log1p(Math.max(4, top)) - S.gain) * .2;
+  const g = 255 / S.gain;
+  for (let i = 0; i < dens.length; i++) { const d = dens[i]; px[i] = d > 0 ? lut[Math.min(255, Math.floor(Math.log1p(d) * g))] : BG; }
+  ctx.putImageData(img, 0, 0);
+}
+function labels(v){
+  ctx.font = `${Math.round(12 * (H / cv.clientHeight))}px Inter Tight, system-ui`; ctx.fillStyle = 'rgba(200,205,230,.55)';
+  const st = Math.sin(S.theta), fmt = (a, w) => a.toFixed(Math.max(2, Math.ceil(-Math.log10(w)) + 2)).replace('.', ',');
+  if (st < .5) { ctx.textAlign = 'left'; ctx.fillText('r = ' + fmt(v.r0, v.r1 - v.r0), 8, H - 8); ctx.textAlign = 'right'; ctx.fillText(fmt(v.r1, v.r1 - v.r0), W - 8, H - 8); }
+  else { ctx.textAlign = 'right'; ctx.fillText('n →', W - 8, H - 8); ctx.textAlign = 'left'; ctx.fillText('x₀ … xₙ bei r ≈ ' + fmt((v.r0 + v.r1) / 2, (v.r1 - v.r0) / 60), 8, H - 8); }
+}
+
+// ================= Bedienung =================
+$('mode').onchange = e => { S.mode = e.target.value; dens && dens.fill(0); if (S.mode === 'road') startRoad($('roadSel').value === 'auto' ? 0 : +$('roadSel').value); else { S.view = { ...TOP }; S.stack = []; chooseTarget(); }
+  $('view').style.display = S.mode === 'zoom' ? '' : 'none'; $('roadSel').style.display = S.mode === 'road' ? '' : 'none'; };
+$('roadSel').onchange = e => { if (S.mode === 'road') startRoad(e.target.value === 'auto' ? S.roadIdx : +e.target.value); };
+$('back').onclick = () => { if (S.mode === 'zoom') goBack('zurück'); else S.rewind = true; };
+$('tog').onclick = () => document.body.classList.toggle('hide');
+const about = $('about');
+const showInfo = on => { about.hidden = !on; document.body.classList.toggle('reading', on); };
+$('infoBtn').onclick = () => { showInfo(about.hidden); if (!about.hidden) $('closeInfo').focus(); };
+$('closeInfo').onclick = () => { showInfo(false); $('infoBtn').focus(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') showInfo(false); });
+for (const a of about.querySelectorAll('.chips a')) a.onclick = e => { e.preventDefault(); about.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth'}); };
+$('full').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(() => say('Vollbild ist hier nicht erlaubt')); };
+$('roadSel').style.display = 'none';
+
+// ================= Schleife =================
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0;
+function frame(now){
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  analyse(dt);
+  const sens = +$('sens').value, spd = +$('speed').value, playing = an && (micStream || !audio.paused || Demo.on);
+  if (A.beat) { A.beat = 0; S.beats++; S.levelBeats++; S.flash = 1; S.side = Math.random() < .5 + (A.cent - .3) ? 1 : -1; S.pulse = (S.pulse || 0) + .35; }
+  S.flash *= Math.exp(-dt * 6); S.pulse = (S.pulse || 0) * Math.exp(-dt * 3);
+  S.hue += dt * (playing ? (A.cent - .3) * .5 * sens : .02);
+  buildLut(S.hue, S.flash);
+  const speedV = (playing ? spd * (.25 + 1.4 * A.level * sens) + S.pulse * sens : .35 * spd);
+  if (S.mode === 'zoom') {
+    // Ansicht: Diagramm / Zeitreihe / Auto
+    const vs = $('view').value;
+    S.thetaT = vs === 'time' ? Math.PI / 2 : vs === 'diag' ? 0 : (playing && S.beats % 40 >= 32 ? Math.PI / 2 : 0);
+    S.theta += (S.thetaT - S.theta) * Math.min(1, dt * 1.6);
+    if (S.anim) {
+      const a = S.anim, lz = Math.max(.3, Math.log(Math.max(zoomOf(a.from, a.to), 1 / zoomOf(a.from, a.to))));
+      a.t = Math.min(1, a.t + (a.fast ? dt / 1.6 : speedV * dt / lz));
+      const e = a.fast ? a.t * a.t * (3 - 2 * a.t) : a.t;
+      S.view = lerpRect(a.from, a.to, e);
+      if (a.t >= 1) {
+        S.anim = null; S.view = { ...a.to };
+        if (!a.back) S.stack.push({ rect: { ...a.to }, pTot: a.info.pTot });
+        S.levelBeats = 0;
+        if (!S.hold) chooseTarget();
+      }
+    }
+    // Musik: ruhigere Stelle nach einer Weile → schnell zurück, dann andere Periode
+    if (playing && S.stack.length && !S.anim?.back && S.levelBeats > 24 && A.level < A.slow * .8) goBack('Musik: zurück, andere Periode');
+    if (!playing && S.stack.length >= 4 && !S.anim) goBack('');
+    renderZoom(dt, S.view); present(); drawTimeLines(S.view); labels(S.view);
+    const z = Math.log10((TOP.r1 - TOP.r0) / (S.view.r1 - S.view.r0));
+    $('big').innerHTML = 'Zoom 10<sup>' + z.toFixed(1).replace('.', ',') + '</sup>';
+    $('info').textContent = 'Ebene ' + S.stack.length + ' · → ' + S.target + (S.theta > .3 ? ' · Zeitreihe' : '');
+  } else {
+    if (S.rewind) { S.u -= dt * 6; if (S.u <= S.uStart) { const nx = $('roadSel').value === 'auto' ? (S.roadIdx + 1) % ROADS.length : S.roadIdx; startRoad(nx); } }
+    else {
+      S.u += speedV * .9 * dt;
+      if (S.u > S.uEnd) { S.rewind = true; say('Ende der Kaskade – zurück', 2000); }
+      if (playing && S.u > S.uFirst + 3 * LN_D && S.levelBeats > 48 && A.level < A.slow * .7) { S.rewind = true; S.levelBeats = 0; say('Musik: Abfahrt', 2000); }
+    }
+    const hor = renderRoad(dt); present();
+    const g = ctx.createLinearGradient(0, hor - H * .06, 0, hor + H * .04); g.addColorStop(0, 'rgba(255,170,90,0)'); g.addColorStop(.6, 'rgba(255,170,90,.08)'); g.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, hor - H * .06, W, H * .1);
+    const nd = Math.max(0, Math.floor((S.u - S.uFirst) / LN_D) + 1), r = S.road.rInf - Math.exp(-S.u);
+    $('big').innerHTML = 'Periode ' + (S.period ? S.period : S.road.p + '·2<sup>' + nd + '</sup>');
+    $('info').textContent = S.road.name + ' · r = ' + r.toFixed(Math.min(14, 4 + Math.ceil(S.u / 2.3))).replace('.', ',') + ' · nächste Gabelung: ' + (S.side > 0 ? 'rechts' : 'links');
+  }
+  fpsAcc += dt; fpsN++;
+  if (now - fpsT > 500) {
+    const fps = fpsN / fpsAcc;
+    if (fpsT) { if (fps < 26) { budget = Math.max(2e5, budget * .8); if (budget < 4e5 && q > .5) { q = Math.max(.5, q * .9); resize(); } } else if (fps > 45) budget = Math.min(3e6, budget * 1.1); }
+    $('fps').textContent = Math.round(fps) + ' fps · ' + (budget / 1e6).toFixed(1).replace('.', ',') + ' Mio. Iterationen pro Bild';
+    fpsAcc = 0; fpsN = 0; fpsT = now;
+    if (!about.hidden) $('ntxt').textContent = S.mode === 'zoom' ? 'Diagramm-Zoom · Ebene ' + S.stack.length + ' · ' + S.target + ' · r-Breite ' + (S.view.r1 - S.view.r0).toExponential(2).replace('.', ',') : 'Straße · ' + S.road.name + ' · Periode ' + (S.period || '≥ 2000');
+  }
+  bars.forEach((el, i) => el.style.height = Math.max(4, A.bands[i] * 100) + '%');
+  requestAnimationFrame(frame);
+}
+resize(); chooseTarget(); requestAnimationFrame(frame);
+window.__lg = { S, A, goBack, startRoad, findWindows, bandRect };
+}
+</script>
+</body>
+</html>
